@@ -76,7 +76,7 @@ export const resolveDayFoods = (allFoods: CustomFood[], groups: DayGroup[], grou
   return result;
 };
 
-// Bugün için geçerli grup: hafta günü adlarıysa bugünün günü, sıralı günlerse yükleme tarihinden itibaren dönüşümlü
+// Bugün için geçerli grup: hafta günü adlarıysa bugünün günü, sıralı günlerse ilk kayıt tarihinden itibaren dönüşümlü
 export const selectTodayGroup = (foods: CustomFood[], today = new Date()): { foods: CustomFood[]; label: string | null; groups: DayGroup[] } => {
   const groups = groupByDay(foods);
   if (groups.length === 0) return { foods, label: null, groups };
@@ -88,6 +88,8 @@ export const selectTodayGroup = (foods: CustomFood[], today = new Date()): { foo
     const todayIdx = today.getDay();
     const match = byWeekday.find((g) => weekdaysOf(g.label).has(todayIdx));
     if (match) return pick(match);
+    // Liste tümüyle hafta günlerine göreyse ve bugün için giriş yoksa yalnızca her gün geçerli olanlar görünür
+    if (byWeekday.length === groups.length) return { foods: foods.filter(isEveryDay), label: null, groups };
   }
 
   const start = foods.reduce<string | null>((min, f) => (f.created_at && (!min || f.created_at < min) ? f.created_at : min), null);

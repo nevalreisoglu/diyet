@@ -3,9 +3,6 @@ project_id = "uhtonmoeklwrgukdavie"
 [functions.lookup-calories]
 verify_jwt = false
 
-[functions.parse-food-pdf]
-verify_jwt = false
-
 [functions.forecast-weight]
 verify_jwt = false
 

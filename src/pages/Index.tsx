@@ -246,7 +246,7 @@ const Index = () => {
             <h2 className="text-lg font-semibold text-foreground">Öğünler</h2>
             {planSource === 'dietitian' && <span className="text-xs text-primary font-medium">Diyetisyeninizin bugünkü planı</span>}
             {planSource === 'own' && (
-              <span className="text-xs text-muted-foreground">Yüklediğiniz liste{planDayLabel ? ` · ${planDayLabel}` : ''}</span>
+              <span className="text-xs text-muted-foreground">Diyet listeniz{planDayLabel ? ` · ${planDayLabel}` : ''}</span>
             )}
           </div>
           {planNote && (
