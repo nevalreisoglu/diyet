@@ -1,5 +1,6 @@
 import { MealType, FoodItem } from '@/types/nutrition';
 import type { CustomFood } from '@/hooks/useCustomFoods';
+import { splitOptions } from '@/lib/planOptions';
 
 export interface MealAdherence {
   planned: number;
@@ -16,7 +17,8 @@ export interface PlanAdherence {
 
 const normalize = (s: string) => s.trim().toLocaleLowerCase('tr-TR');
 
-// Her plan satırı günlükteki en fazla bir girdiyle eşleşir (MealCard ile aynı kural)
+// Her plan satırı günlükteki en fazla bir girdiyle eşleşir (MealCard ile aynı kural).
+// Öğünde alternatif setler varsa danışanın en çok tuttuğu set sayılır; öbür setler eksik sayılmaz.
 export const computePlanAdherence = (
   plannedFoods: CustomFood[],
   getMealFoods: (mealType: MealType) => FoodItem[],
@@ -25,25 +27,32 @@ export const computePlanAdherence = (
   let planned = 0;
   let done = 0;
 
-  for (const food of plannedFoods) {
-    const mealType = food.meal_type as MealType | null;
-    if (!mealType) continue;
-    if (!byMeal[mealType]) byMeal[mealType] = { planned: 0, done: 0 };
-    byMeal[mealType]!.planned += 1;
-    planned += 1;
-  }
+  const mealTypes = [...new Set(plannedFoods.map((f) => f.meal_type).filter(Boolean))] as MealType[];
 
-  for (const mealType of Object.keys(byMeal) as MealType[]) {
-    const remaining = getMealFoods(mealType).map((f) => normalize(f.name));
-    for (const food of plannedFoods) {
-      if (food.meal_type !== mealType) continue;
-      const idx = remaining.indexOf(normalize(food.name));
-      if (idx >= 0) {
-        remaining.splice(idx, 1);
-        byMeal[mealType]!.done += 1;
-        done += 1;
+  for (const mealType of mealTypes) {
+    const logged = getMealFoods(mealType).map((f) => normalize(f.name));
+    let best: MealAdherence | null = null;
+    for (const option of splitOptions(plannedFoods.filter((f) => f.meal_type === mealType))) {
+      const remaining = [...logged];
+      let optionDone = 0;
+      for (const food of option.items) {
+        const idx = remaining.indexOf(normalize(food.name));
+        if (idx >= 0) {
+          remaining.splice(idx, 1);
+          optionDone += 1;
+        }
       }
+      const candidate = { planned: option.items.length, done: optionDone };
+      // Oranı yüksek olan; eşitse daha çok satırı tutan; o da eşitse ilk set
+      const better = !best
+        || candidate.done * best.planned > best.done * candidate.planned
+        || (candidate.done * best.planned === best.done * candidate.planned && candidate.done > best.done);
+      if (better) best = candidate;
     }
+    if (!best) continue;
+    byMeal[mealType] = best;
+    planned += best.planned;
+    done += best.done;
   }
 
   const missedMeals = (Object.keys(byMeal) as MealType[]).filter((m) => byMeal[m]!.done === 0);

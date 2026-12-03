@@ -1,13 +1,14 @@
 import { useEffect, useId, useState } from 'react';
-import { ChevronLeft, ChevronRight, Loader2, Plus, X, CopyPlus, Trash2, StickyNote, Calculator } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Loader2, Plus, X, CopyPlus, Trash2, StickyNote, Calculator, Split } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { MealType, mealTypeLabels, mealTypeIcons } from '@/types/nutrition';
-import { usePlanDay } from '@/hooks/usePlanDay';
+import { usePlanDay, PlanItem } from '@/hooks/usePlanDay';
 import { usePlanSuggestions } from '@/hooks/usePlanSuggestions';
 import { addDays, formatDateLong, todayStr } from '@/lib/dates';
+import { MAX_MEAL_OPTIONS, calorieRange, formatRange, splitOptions } from '@/lib/planOptions';
 
 const mealTypes: MealType[] = ['breakfast', 'snack1', 'lunch', 'snack2', 'dinner', 'snack3'];
 
@@ -24,7 +25,10 @@ const splitEntries = (value: string) =>
 export const PlanEditor = ({ dietitianId, clientId, date, onDateChange }: Props) => {
   const plan = usePlanDay(dietitianId, clientId, date);
   const [note, setNote] = useState('');
-  const [drafts, setDrafts] = useState<Partial<Record<MealType, string>>>({});
+  // Taslaklar "öğün:set" anahtarıyla tutulur
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  // Henüz yiyecek girilmemiş, yeni açılan alternatif setler (öğün -> set numarası)
+  const [openOptions, setOpenOptions] = useState<Partial<Record<MealType, number>>>({});
   const [copyDate, setCopyDate] = useState(addDays(date, 1));
   const [editingCal, setEditingCal] = useState<{ id: string; value: string } | null>(null);
   const listId = useId();
@@ -34,15 +38,29 @@ export const PlanEditor = ({ dietitianId, clientId, date, onDateChange }: Props)
     setNote(plan.day?.note ?? '');
   }, [plan.day?.note, date]);
 
-  const addDraft = async (mealType: MealType) => {
-    const names = splitEntries(drafts[mealType] ?? '');
+  useEffect(() => {
+    setOpenOptions({});
+    setDrafts({});
+  }, [date, clientId]);
+
+  const addDraft = async (mealType: MealType, group: number) => {
+    const key = `${mealType}:${group}`;
+    const names = splitEntries(drafts[key] ?? '');
     if (names.length === 0) return;
-    await plan.addItems(names.map((name) => ({ meal_type: mealType, name, calories: 0 })));
-    setDrafts((d) => ({ ...d, [mealType]: '' }));
+    await plan.addItems(names.map((name) => ({ meal_type: mealType, name, calories: 0, option_group: group })));
+    setDrafts((d) => ({ ...d, [key]: '' }));
+    setOpenOptions((o) => (o[mealType] === group ? { ...o, [mealType]: undefined } : o));
   };
 
   const missingCount = plan.items.filter((i) => !i.calories).length;
-  const totalCalories = plan.items.reduce((s, i) => s + i.calories, 0);
+  // Alternatifli öğünlerde gün toplamı aralıktır
+  const totalRange = mealTypes.reduce(
+    (acc, m) => {
+      const r = calorieRange(plan.items.filter((i) => i.meal_type === m));
+      return { min: acc.min + r.min, max: acc.max + r.max };
+    },
+    { min: 0, max: 0 },
+  );
   const isToday = date === todayStr();
 
   return (
@@ -79,63 +97,105 @@ export const PlanEditor = ({ dietitianId, clientId, date, onDateChange }: Props)
         <div className="grid gap-3 sm:grid-cols-2">
           {mealTypes.map((mealType) => {
             const items = plan.items.filter((i) => i.meal_type === mealType);
-            const mealCal = items.reduce((s, i) => s + i.calories, 0);
+            const options: { group: number; items: PlanItem[] }[] = splitOptions(items);
+            if (options.length === 0) options.push({ group: 1, items: [] });
+            const pendingGroup = openOptions[mealType];
+            if (pendingGroup !== undefined && !options.some((o) => o.group === pendingGroup)) options.push({ group: pendingGroup, items: [] });
+            const hasAlternatives = options.length > 1;
+            const range = calorieRange(items);
+            const canAddOption = plan.optionsSupported && items.length > 0 && pendingGroup === undefined && options.length < MAX_MEAL_OPTIONS;
             return (
               <Card key={mealType}>
                 <CardHeader className="py-3">
                   <CardTitle className="text-sm flex items-center justify-between">
                     <span>{mealTypeIcons[mealType]} {mealTypeLabels[mealType]}</span>
-                    <span className="text-xs font-normal text-muted-foreground">{mealCal > 0 ? `${mealCal} kcal` : ''}</span>
+                    <span className="text-xs font-normal text-muted-foreground">{range.max > 0 ? `${formatRange(range)} kcal` : ''}</span>
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-1.5 pt-0">
-                  {items.map((it) => (
-                    <div key={it.id} className="flex items-center gap-2 text-sm bg-secondary/50 rounded-lg px-2.5 py-1.5">
-                      <span className="flex-1 min-w-0 truncate text-foreground">{it.name}</span>
-                      {editingCal?.id === it.id ? (
-                        <Input
-                          autoFocus
-                          inputMode="numeric"
-                          value={editingCal.value}
-                          onChange={(e) => setEditingCal({ id: it.id, value: e.target.value })}
-                          onBlur={() => {
-                            const n = parseInt(editingCal.value, 10);
-                            if (Number.isFinite(n) && n !== it.calories) plan.updateCalories(it.id, n);
-                            setEditingCal(null);
-                          }}
-                          onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setEditingCal(null); }}
-                          className="h-6 w-16 text-xs text-right px-1"
-                        />
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => setEditingCal({ id: it.id, value: it.calories ? String(it.calories) : '' })}
-                          className={`text-xs shrink-0 tabular-nums hover:underline ${it.calories ? 'text-muted-foreground' : 'text-amber-600'}`}
-                          title="Kaloriyi düzenle"
+                  {options.map((option, optionIndex) => {
+                    const draftKey = `${mealType}:${option.group}`;
+                    const optionCal = option.items.reduce((s, i) => s + i.calories, 0);
+                    return (
+                      <div key={option.group} className="space-y-1.5">
+                        {optionIndex > 0 && (
+                          <div className="flex items-center gap-2 py-1 text-[11px] uppercase tracking-wide text-muted-foreground">
+                            <span className="h-px flex-1 bg-border" />veya<span className="h-px flex-1 bg-border" />
+                          </div>
+                        )}
+                        {hasAlternatives && (
+                          <div className="flex items-center justify-between text-xs font-medium text-foreground">
+                            <span>Seçenek {optionIndex + 1}</span>
+                            <span className="flex items-center gap-1 font-normal text-muted-foreground">
+                              {optionCal > 0 ? `${optionCal} kcal` : ''}
+                              {option.items.length === 0 && (
+                                <button type="button" onClick={() => setOpenOptions((o) => ({ ...o, [mealType]: undefined }))} className="p-0.5 rounded hover:text-destructive" aria-label={`Seçenek ${optionIndex + 1} vazgeç`}>
+                                  <X className="h-3.5 w-3.5" />
+                                </button>
+                              )}
+                            </span>
+                          </div>
+                        )}
+                        {option.items.map((it) => (
+                          <div key={it.id} className="flex items-center gap-2 text-sm bg-secondary/50 rounded-lg px-2.5 py-1.5">
+                            <span className="flex-1 min-w-0 truncate text-foreground">{it.name}</span>
+                            {editingCal?.id === it.id ? (
+                              <Input
+                                autoFocus
+                                inputMode="numeric"
+                                value={editingCal.value}
+                                onChange={(e) => setEditingCal({ id: it.id, value: e.target.value })}
+                                onBlur={() => {
+                                  const n = parseInt(editingCal.value, 10);
+                                  if (Number.isFinite(n) && n !== it.calories) plan.updateCalories(it.id, n);
+                                  setEditingCal(null);
+                                }}
+                                onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setEditingCal(null); }}
+                                className="h-6 w-16 text-xs text-right px-1"
+                              />
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setEditingCal({ id: it.id, value: it.calories ? String(it.calories) : '' })}
+                                className={`text-xs shrink-0 tabular-nums hover:underline ${it.calories ? 'text-muted-foreground' : 'text-amber-600'}`}
+                                title="Kaloriyi düzenle"
+                              >
+                                {it.calories ? `${it.calories} kcal` : '— kcal'}
+                              </button>
+                            )}
+                            <button type="button" onClick={() => plan.removeItem(it.id)} className="p-0.5 rounded hover:text-destructive" aria-label="Sil">
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        ))}
+                        <form
+                          onSubmit={(e) => { e.preventDefault(); addDraft(mealType, option.group); }}
+                          className="flex gap-1.5"
                         >
-                          {it.calories ? `${it.calories} kcal` : '— kcal'}
-                        </button>
-                      )}
-                      <button type="button" onClick={() => plan.removeItem(it.id)} className="p-0.5 rounded hover:text-destructive" aria-label="Sil">
-                        <X className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  ))}
-                  <form
-                    onSubmit={(e) => { e.preventDefault(); addDraft(mealType); }}
-                    className="flex gap-1.5"
-                  >
-                    <Input
-                      list={listId}
-                      value={drafts[mealType] ?? ''}
-                      onChange={(e) => setDrafts((d) => ({ ...d, [mealType]: e.target.value }))}
-                      placeholder="Yiyecek yaz, Enter'a bas (virgülle birden çok)"
-                      className="h-8 text-sm"
-                    />
-                    <Button type="submit" size="icon" variant="outline" className="h-8 w-8 shrink-0" disabled={plan.saving || !(drafts[mealType] ?? '').trim()} aria-label="Ekle">
-                      <Plus className="h-4 w-4" />
-                    </Button>
-                  </form>
+                          <Input
+                            list={listId}
+                            value={drafts[draftKey] ?? ''}
+                            onChange={(e) => setDrafts((d) => ({ ...d, [draftKey]: e.target.value }))}
+                            placeholder="Yiyecek yaz, Enter'a bas (virgülle birden çok)"
+                            aria-label={hasAlternatives ? `${mealTypeLabels[mealType]} seçenek ${optionIndex + 1} yiyecek` : `${mealTypeLabels[mealType]} yiyecek`}
+                            className="h-8 text-sm"
+                          />
+                          <Button type="submit" size="icon" variant="outline" className="h-8 w-8 shrink-0" disabled={plan.saving || !(drafts[draftKey] ?? '').trim()} aria-label="Ekle">
+                            <Plus className="h-4 w-4" />
+                          </Button>
+                        </form>
+                      </div>
+                    );
+                  })}
+                  {canAddOption && (
+                    <button
+                      type="button"
+                      onClick={() => setOpenOptions((o) => ({ ...o, [mealType]: Math.max(...options.map((x) => x.group)) + 1 }))}
+                      className="flex items-center gap-1.5 text-xs font-medium text-primary hover:underline pt-1"
+                    >
+                      <Split className="h-3.5 w-3.5" /> Alternatif ekle
+                    </button>
+                  )}
                 </CardContent>
               </Card>
             );
@@ -164,7 +224,7 @@ export const PlanEditor = ({ dietitianId, clientId, date, onDateChange }: Props)
         <CardHeader className="py-3">
           <CardTitle className="text-sm flex items-center justify-between">
             <span className="flex items-center gap-1.5"><StickyNote className="h-4 w-4 text-primary" /> Güne not</span>
-            <span className="text-xs font-normal text-muted-foreground">Toplam {totalCalories} kcal{missingCount > 0 ? ` · ${missingCount} satır hesaplanmadı` : ''}</span>
+            <span className="text-xs font-normal text-muted-foreground">Toplam {formatRange(totalRange)} kcal{missingCount > 0 ? ` · ${missingCount} satır hesaplanmadı` : ''}</span>
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-2 pt-0">

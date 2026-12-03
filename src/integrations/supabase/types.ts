@@ -389,9 +389,9 @@ export type Database = {
         Relationships: []
       }
       plan_items: {
-        Row: { id: string; plan_day_id: string; client_id: string; meal_type: string; name: string; calories: number; protein: number | null; carbs: number | null; fat: number | null; sort_order: number; created_at: string }
-        Insert: { id?: string; plan_day_id: string; client_id: string; meal_type: string; name: string; calories?: number; protein?: number | null; carbs?: number | null; fat?: number | null; sort_order?: number; created_at?: string }
-        Update: { id?: string; plan_day_id?: string; client_id?: string; meal_type?: string; name?: string; calories?: number; protein?: number | null; carbs?: number | null; fat?: number | null; sort_order?: number; created_at?: string }
+        Row: { id: string; plan_day_id: string; client_id: string; meal_type: string; name: string; calories: number; protein: number | null; carbs: number | null; fat: number | null; sort_order: number; option_group: number; created_at: string }
+        Insert: { id?: string; plan_day_id: string; client_id: string; meal_type: string; name: string; calories?: number; protein?: number | null; carbs?: number | null; fat?: number | null; sort_order?: number; option_group?: number; created_at?: string }
+        Update: { id?: string; plan_day_id?: string; client_id?: string; meal_type?: string; name?: string; calories?: number; protein?: number | null; carbs?: number | null; fat?: number | null; sort_order?: number; option_group?: number; created_at?: string }
         Relationships: []
       }
       profiles: {

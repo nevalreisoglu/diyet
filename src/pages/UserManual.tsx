@@ -81,7 +81,7 @@ const sections = [
       },
       {
         name: 'Diyetisyen ile Çalışma',
-        desc: 'Diyetisyeniniz uygulamada "Diyetisyenim" hesabı açıp size bir davet kodu verir; kodu Ayarlar → Diyetisyenim bölümüne girin. Bundan sonra gün gün planınızı o hazırlar: ana sayfada "Diyetisyeninizin bugünkü planı" ve varsa günün notu görünür. Diyetisyen kayıtlarınızı, uyumunuzu ve ölçümlerinizi takip edebilir; bağlantıyı istediğiniz zaman kaldırabilirsiniz.',
+        desc: 'Diyetisyeniniz uygulamada "Diyetisyenim" hesabı açıp size bir davet kodu verir; kodu Ayarlar → Diyetisyenim bölümüne girin. Bundan sonra gün gün planınızı o hazırlar: ana sayfada "Diyetisyeninizin bugünkü planı" ve varsa günün notu görünür. Diyetisyeniniz bir öğün için alternatif setler verdiyse ("Seçenek 1 veya Seçenek 2") hepsi öğün kartında alt alta görünür; birini seçip onun yiyeceklerini işaretlemeniz yeterlidir, uyumunuz tuttuğunuz sete göre hesaplanır. Diyetisyen kayıtlarınızı, uyumunuzu ve ölçümlerinizi takip edebilir; bağlantıyı istediğiniz zaman kaldırabilirsiniz.',
       },
       {
         name: 'Barkod ile Ekleme',

@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import { toast } from 'sonner';
 import { useMealSchedules } from '@/hooks/useMealSchedules';
+import { splitOptions } from '@/lib/planOptions';
 import { useTodayPlan } from '@/hooks/useTodayPlan';
 import { useReminderPrefs, ReminderPrefs } from '@/lib/reminderPrefs';
 import { MealType, mealTypeLabels, mealTypeIcons } from '@/types/nutrition';
@@ -36,9 +37,10 @@ export const buildReminders = (
       const time = schedules[mealType];
       const parsed = time ? parseTime(time) : null;
       if (!parsed) return;
-      const names = plannedFoods.filter((f) => f.meal_type === mealType).map((f) => f.name);
-      const body = names.length > 0
-        ? `Listende: ${names.slice(0, 3).join(', ')}${names.length > 3 ? ` +${names.length - 3}` : ''}`
+      const options = splitOptions(plannedFoods.filter((f) => f.meal_type === mealType)).map((o) => o.items.map((f) => f.name));
+      const summarize = (names: string[], max: number) => `${names.slice(0, max).join(', ')}${names.length > max ? ` +${names.length - max}` : ''}`;
+      const body = options.length > 0
+        ? `Listende: ${options.length > 1 ? options.map((names) => summarize(names, 2)).join(' veya ') : summarize(options[0], 3)}`
         : 'Öğününü kaydetmeyi unutma.';
       reminders.push({
         id: index + 1,

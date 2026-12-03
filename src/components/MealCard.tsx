@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { MealTimeEditor } from '@/components/MealTimeEditor';
 import type { CustomFood } from '@/hooks/useCustomFoods';
+import { splitOptions } from '@/lib/planOptions';
 
 interface MealCardProps {
   mealType: MealType;
@@ -56,20 +57,33 @@ export const MealCard = ({
 }: MealCardProps) => {
   const [expanded, setExpanded] = useState(false);
 
-  // Her plan satırını günlükteki en fazla bir girdiyle eşleştir; kalanlar "ekstra"
-  const unmatched = [...foods];
-  const planRows = plannedFoods.map((planned) => {
-    const idx = unmatched.findIndex((f) => normalize(f.name) === normalize(planned.name));
-    const logged = idx >= 0 ? unmatched.splice(idx, 1)[0] : null;
-    return { planned, logged };
+  // Her plan satırını günlükteki en fazla bir girdiyle eşleştir; hiçbir setle eşleşmeyenler "ekstra".
+  // Alternatif setler ayrı ayrı eşleştirilir: iki sette de geçen yiyecek ikisinde de işaretli görünür.
+  const matchedIds = new Set<string>();
+  const options = splitOptions(plannedFoods).map((option) => {
+    const unmatched = [...foods];
+    const rows = option.items.map((planned) => {
+      const idx = unmatched.findIndex((f) => normalize(f.name) === normalize(planned.name));
+      const logged = idx >= 0 ? unmatched.splice(idx, 1)[0] : null;
+      if (logged) matchedIds.add(logged.id);
+      return { planned, logged };
+    });
+    return {
+      group: option.group,
+      rows,
+      pending: rows.filter((r) => !r.logged).map((r) => r.planned),
+      calories: option.items.reduce((sum, f) => sum + f.calories, 0),
+    };
   });
-  const extras = unmatched;
-  const pending = planRows.filter((r) => !r.logged).map((r) => r.planned);
-  const visibleRows = expanded ? planRows : planRows.slice(0, PREVIEW_COUNT);
-  const hiddenCount = planRows.length - visibleRows.length;
+  type PlanRow = (typeof options)[number]['rows'][number];
+  const extras = foods.filter((f) => !matchedIds.has(f.id));
   const hasPlan = plannedFoods.length > 0;
+  const hasAlternatives = options.length > 1;
+  // Tek setli öğünde uzun liste kısaltılır; alternatifli öğünde setlerin tamamı görünür
+  const collapsible = !hasAlternatives && !expanded;
+  const hiddenCount = collapsible && options[0] ? Math.max(0, options[0].rows.length - PREVIEW_COUNT) : 0;
 
-  const toggleRow = (row: (typeof planRows)[number]) => {
+  const toggleRow = (row: PlanRow) => {
     if (row.logged) onRemoveFood(row.logged.id);
     else onAddPlannedFoods?.([row.planned]);
   };
@@ -113,41 +127,59 @@ export const MealCard = ({
 
       {hasPlan && (
         <div className="space-y-1.5 pt-3 border-t border-border/50">
-          {pending.length > 1 && (
-            <button
-              type="button"
-              onClick={() => onAddPlannedFoods?.(pending)}
-              className="flex items-center gap-1.5 text-xs font-medium text-primary hover:underline mb-1"
-            >
-              <ListPlus className="h-3.5 w-3.5" />
-              Listedekilerin tümünü ekle ({pending.length})
-            </button>
-          )}
+          {options.map((option, optionIndex) => {
+            const visibleRows = collapsible ? option.rows.slice(0, PREVIEW_COUNT) : option.rows;
+            return (
+              <div key={option.group} className="space-y-1.5">
+                {optionIndex > 0 && (
+                  <div className="flex items-center gap-2 py-1 text-[11px] uppercase tracking-wide text-muted-foreground">
+                    <span className="h-px flex-1 bg-border" />veya<span className="h-px flex-1 bg-border" />
+                  </div>
+                )}
+                {hasAlternatives && (
+                  <p className="flex items-center justify-between px-1 text-xs font-semibold text-foreground">
+                    <span>Seçenek {optionIndex + 1}</span>
+                    <span className="font-normal text-muted-foreground">{option.calories} kcal</span>
+                  </p>
+                )}
+                {option.pending.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => onAddPlannedFoods?.(option.pending)}
+                    className="flex items-center gap-1.5 text-xs font-medium text-primary hover:underline mb-1"
+                  >
+                    <ListPlus className="h-3.5 w-3.5" />
+                    {hasAlternatives ? `Bu seçeneğin tümünü ekle (${option.pending.length})` : `Listedekilerin tümünü ekle (${option.pending.length})`}
+                  </button>
+                )}
 
-          {visibleRows.map((row) => (
-            <div
-              key={row.planned.id}
-              onClick={() => toggleRow(row)}
-              className={`flex items-center gap-3 py-2 px-3 rounded-xl cursor-pointer transition-colors ${
-                row.logged ? 'bg-primary/10' : 'bg-background/50 hover:bg-background/80'
-              }`}
-            >
-              <Checkbox
-                checked={!!row.logged}
-                onCheckedChange={() => toggleRow(row)}
-                onClick={(e) => e.stopPropagation()}
-                aria-label={row.planned.name}
-              />
-              <span className="flex-1 min-w-0 text-sm font-medium text-foreground truncate">
-                {row.planned.name}
-              </span>
-              <span className="text-xs text-muted-foreground shrink-0">
-                {(row.logged ?? row.planned).calories} kcal
-              </span>
-            </div>
-          ))}
+                {visibleRows.map((row) => (
+                  <div
+                    key={row.planned.id}
+                    onClick={() => toggleRow(row)}
+                    className={`flex items-center gap-3 py-2 px-3 rounded-xl cursor-pointer transition-colors ${
+                      row.logged ? 'bg-primary/10' : 'bg-background/50 hover:bg-background/80'
+                    }`}
+                  >
+                    <Checkbox
+                      checked={!!row.logged}
+                      onCheckedChange={() => toggleRow(row)}
+                      onClick={(e) => e.stopPropagation()}
+                      aria-label={row.planned.name}
+                    />
+                    <span className="flex-1 min-w-0 text-sm font-medium text-foreground truncate">
+                      {row.planned.name}
+                    </span>
+                    <span className="text-xs text-muted-foreground shrink-0">
+                      {(row.logged ?? row.planned).calories} kcal
+                    </span>
+                  </div>
+                ))}
+              </div>
+            );
+          })}
 
-          {(hiddenCount > 0 || expanded) && (
+          {!hasAlternatives && (hiddenCount > 0 || expanded) && (
             <button
               type="button"
               onClick={() => setExpanded((v) => !v)}
