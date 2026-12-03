@@ -67,7 +67,6 @@ Bugünün verileri:
 - Kayıtlı öğün sayısı: ${stats.mealsLogged}
 ${adherenceText}
 ${measurementText}
-${stats.achievements?.length ? `- Bugün kazanılan rozetler: ${stats.achievements.join(', ')}` : ''}
 
 Yanıtını SADECE şu JSON formatında ver:
 {

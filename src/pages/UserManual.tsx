@@ -117,7 +117,7 @@ const sections = [
       },
       {
         name: 'Spor Takibi',
-        desc: 'Günlük egzersiz sürenizi dakika olarak girin. Varsayılan hedef 30 dakikadır. Kayıt, günlük rozet ve metabolik hesaplamalar için kullanılır.',
+        desc: 'Günlük egzersiz sürenizi dakika olarak girin. Varsayılan hedef 30 dakikadır. Kayıt, metabolik hesaplamalar için kullanılır.',
       },
     ],
   },
@@ -148,11 +148,6 @@ const sections = [
     description: 'Aylık abonelikle tüm gelişmiş araçlar',
     premium: true,
     items: [
-      {
-        name: 'Başarı Rozetleri',
-        premium: true,
-        desc: 'Günlük hedeflere ulaştığınızda rozet kazanırsınız: Spor Yıldızı (30+ dk egzersiz), Kalori Ustası (kalori hedefine ulaş), Su Kahramanı (su hedefine ulaş), Kafein Kontrolcüsü (≤3 fincan kahve/çay).',
-      },
       {
         name: 'AI Kilo Tahmini',
         premium: true,

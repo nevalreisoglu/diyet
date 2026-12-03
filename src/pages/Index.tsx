@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Header } from '@/components/Header';
 import { CalorieProgress } from '@/components/CalorieProgress';
@@ -9,7 +9,6 @@ import { AddFoodDialog } from '@/components/AddFoodDialog';
 import { WaterTracker } from '@/components/WaterTracker';
 import { BeverageTracker } from '@/components/BeverageTracker';
 import { ExerciseTracker } from '@/components/ExerciseTracker';
-import { AchievementBadges } from '@/components/AchievementBadges';
 import { useAuth } from '@/hooks/useAuth';
 import { useNutritionData } from '@/hooks/useNutritionData';
 import { useMealSchedules } from '@/hooks/useMealSchedules';
@@ -18,16 +17,12 @@ import { StickyNote } from 'lucide-react';
 import { useWaterData } from '@/hooks/useWaterData';
 import { useBeverageData } from '@/hooks/useBeverageData';
 import { useExerciseData } from '@/hooks/useExerciseData';
-import { useAchievements, AchievementType, achievementConfigs } from '@/hooks/useAchievements';
 import { useBodyMeasurements } from '@/hooks/useBodyMeasurements';
 import { useDailyCoach, CoachStats } from '@/hooks/useDailyCoach';
 import { DailyCoachCard } from '@/components/DailyCoachCard';
 import { computePlanAdherence } from '@/lib/planAdherence';
 import { MealType, mealTypeLabels } from '@/types/nutrition';
 import { Loader2 } from 'lucide-react';
-import { toast } from 'sonner';
-import { useSubscriptionContext } from '@/contexts/SubscriptionContext';
-import { PremiumGate } from '@/components/PremiumGate';
 
 const mealTypes: MealType[] = ['breakfast', 'lunch', 'dinner', 'snack1', 'snack2', 'snack3'];
 
@@ -53,18 +48,13 @@ const Index = () => {
   const { getScheduleForMeal, updateSchedule, clearSchedule } = useMealSchedules(user?.id);
   const { plannedFoods: customFoods, note: planNote, source: planSource, dayLabel: planDayLabel } = useTodayPlan(user?.id);
 
-  // Achievement tracking hooks
   const { waterIntake, targetWater } = useWaterData(user?.id);
   const { beverages } = useBeverageData(user?.id);
   const { duration: exerciseMinutes } = useExerciseData(user?.id);
-  const { todayAchievements, checkAndAwardAchievements } = useAchievements(user?.id);
   const { measurements } = useBodyMeasurements(user?.id);
   const coach = useDailyCoach(user?.id);
-  const { isPremium, createCheckout } = useSubscriptionContext();
 
-  // Calculate totalCalories early for use in achievements
   const totalCalories = getTotalCalories();
-  const earnedAchievementTypes = todayAchievements.map(a => a.achievement_type as AchievementType);
 
   const adherence = useMemo(
     () => computePlanAdherence(customFoods, getMealFoods),
@@ -99,39 +89,8 @@ const Index = () => {
             bodyFatDelta: delta(latest.body_fat_pct, previous?.body_fat_pct),
           }
         : null,
-      achievements: earnedAchievementTypes
-        .map((t) => achievementConfigs.find((c) => c.type === t)?.label)
-        .filter((l): l is string => !!l),
     };
   };
-
-  // Check achievements when relevant data changes
-  const checkAchievements = useCallback(async () => {
-    if (!user?.id || dataLoading) return;
-
-    const newAchievements = await checkAndAwardAchievements({
-      exerciseMinutes,
-      currentCalories: totalCalories,
-      targetCalories,
-      waterIntake,
-      targetWater,
-      coffeeCount: beverages.coffee,
-      teaCount: beverages.tea,
-      adherence: adherence.planned > 0 ? { planned: adherence.planned, done: adherence.done } : null,
-    });
-
-    // Show toast for new achievements
-    if (newAchievements && newAchievements.length > 0) {
-      newAchievements.forEach((type) => {
-        const config = achievementConfigs.find((c) => c.type === type);
-        toast.success(`Tebrikler! ${config ? `${config.icon} ${config.label}` : type} rozetini kazandınız!`);
-      });
-    }
-  }, [user?.id, dataLoading, exerciseMinutes, totalCalories, targetCalories, waterIntake, targetWater, beverages.coffee, beverages.tea, adherence.planned, adherence.done, checkAndAwardAchievements, todayAchievements]);
-
-  useEffect(() => {
-    checkAchievements();
-  }, [checkAchievements]);
 
   useEffect(() => {
     if (!authLoading && !user) {
@@ -188,20 +147,6 @@ const Index = () => {
           minutesSinceUpdate={coach.minutesSinceUpdate}
           onGenerate={() => coach.generate(buildCoachStats())}
         />
-
-        {/* Achievements Section */}
-        <PremiumGate
-          isPremium={isPremium}
-          createCheckout={createCheckout}
-          featureLabel="Başarı Rozetleri"
-          bullets={[
-            'Günlük spor, kalori ve su hedeflerini takip et',
-            'Her gün 4 farklı rozet kazanma şansı',
-            'İlerlemenizi görsel olarak takip edin',
-          ]}
-        >
-          <AchievementBadges earnedTypes={earnedAchievementTypes} />
-        </PremiumGate>
 
         {/* Trackers Section */}
         <section className="space-y-4">
