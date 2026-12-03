@@ -1,7 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
-import { prepareFilePayload } from '@/lib/filePayload';
 
 export interface CustomFood {
   id: string;
@@ -16,10 +15,18 @@ export interface CustomFood {
   created_at?: string;
 }
 
-export const useCustomFoods = (userId: string | undefined, onSchedulesUpdated?: () => void) => {
+export interface NewCustomFood {
+  name: string;
+  calories: number;
+  meal_type: string;
+  day_label: string | null;
+  day_index: number | null;
+}
+
+export const useCustomFoods = (userId: string | undefined) => {
   const [customFoods, setCustomFoods] = useState<CustomFood[]>([]);
   const [loading, setLoading] = useState(true);
-  const [uploading, setUploading] = useState(false);
+  const [saving, setSaving] = useState(false);
   const { toast } = useToast();
 
   const fetchCustomFoods = useCallback(async () => {
@@ -45,38 +52,27 @@ export const useCustomFoods = (userId: string | undefined, onSchedulesUpdated?: 
     fetchCustomFoods();
   }, [fetchCustomFoods]);
 
-  const uploadFile = useCallback(async (file: File) => {
-    if (!userId) return;
+  const addCustomFood = useCallback(async (food: NewCustomFood) => {
+    if (!userId) return false;
 
-    setUploading(true);
+    setSaving(true);
     try {
-      const payload = await prepareFilePayload(file);
-
-      const { data, error } = await supabase.functions.invoke('parse-food-pdf', { body: payload });
-
+      const { error } = await supabase.from('custom_foods').insert({ ...food, user_id: userId });
       if (error) throw error;
-
-      if (data?.success) {
-        const message = data.count > 0
-          ? `${data.count} yiyecek listeye eklendi${data.dayCount > 1 ? ` (${data.dayCount} güne ayrıldı)` : ''}.`
-          : 'Dosyada yiyecek bulunamadı.';
-        toast({ title: 'Liste yüklendi', description: message });
-        fetchCustomFoods();
-        onSchedulesUpdated?.();
-      } else {
-        throw new Error(data?.error || 'Dosya işlenemedi');
-      }
+      await fetchCustomFoods();
+      return true;
     } catch (error) {
-      console.error('Error uploading food list:', error);
+      console.error('Error adding custom food:', error);
       toast({
         title: 'Hata',
-        description: error instanceof Error ? error.message : 'Dosya yüklenirken bir hata oluştu.',
+        description: 'Yiyecek eklenirken bir hata oluştu.',
         variant: 'destructive',
       });
+      return false;
     } finally {
-      setUploading(false);
+      setSaving(false);
     }
-  }, [userId, toast, fetchCustomFoods, onSchedulesUpdated]);
+  }, [userId, toast, fetchCustomFoods]);
 
   const deleteCustomFood = useCallback(async (foodId: string) => {
     try {
@@ -131,8 +127,8 @@ export const useCustomFoods = (userId: string | undefined, onSchedulesUpdated?: 
   return {
     customFoods,
     loading,
-    uploading,
-    uploadFile,
+    saving,
+    addCustomFood,
     deleteCustomFood,
     deleteAllCustomFoods,
     refetch: fetchCustomFoods,

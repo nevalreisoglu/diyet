@@ -89,7 +89,7 @@ const sections = [
       },
       {
         name: 'Makro Takibi',
-        desc: 'Ana sayfadaki "Makrolar" kartı günün protein, karbonhidrat ve yağ toplamını kalori hedefinden türetilen (%30 / %40 / %30) hedeflere göre gösterir. Liste, fotoğraf ve barkodla eklenen yiyeceklerde makrolar otomatik gelir; elle girilenlerde yalnızca kalori sayılır.',
+        desc: 'Ana sayfadaki "Makrolar" kartı günün protein, karbonhidrat ve yağ toplamını kalori hedefinden türetilen (%30 / %40 / %30) hedeflere göre gösterir. Fotoğraf ve barkodla eklenen yiyeceklerde makrolar otomatik gelir; elle girilenlerde ve diyet listenizdekilerde yalnızca kalori sayılır.',
       },
       {
         name: 'Hatırlatıcılar',
@@ -100,8 +100,8 @@ const sections = [
         desc: 'Ayarlar sayfasından InBody/Tanita çıktısı, akıllı tartı raporu veya diyetisyen ölçüm formunu (PDF, fotoğraf, Excel, Word) yükleyin. Kilo, yağ oranı, kas kütlesi, bel çevresi gibi değerler kaydedilir; Metabolik İkiz sayfasındaki "Ölçümler" sekmesinde geçmişinizi görür, hesaplamalar ve what-if senaryoları bu ölçümlere göre güncellenir.',
       },
       {
-        name: 'Diyet Listesi Yükleme',
-        desc: 'Ayarlar sayfasından diyetisyeninizin verdiği listeyi PDF, fotoğraf, Excel, Word veya metin olarak yükleyin. Liste günlere ayrılmışsa (Pazartesi… ya da 1. Gün, 2. Gün…) günler ayrı tutulur; ana sayfada hafta günü adlarıysa bugünün günü, sıralı günlerse yükleme tarihinden itibaren dönüşümlü olarak o günün listesi görünür. Yiyecekler ana sayfada ilgili öğün kartında onay kutulu satırlar olarak görünür; işaretledikçe günlüğe eklenir, "tümünü ekle" ile hepsini tek seferde ekleyebilirsiniz. Listede öğün saatleri varsa onlar da alınır.',
+        name: 'Diyet Listem',
+        desc: 'Ayarlar sayfasındaki "Diyet Listem" bölümünden diyetisyeninizin verdiği listeyi elle girin: yiyeceğin adını yazın, öğününü ve gününü (her gün ya da belirli bir hafta günü) seçin. Kaloriyi boş bırakırsanız otomatik tahmin edilir. Ana sayfada bugünün günü için girdikleriniz ile "Her gün" olarak girdikleriniz ilgili öğün kartında onay kutulu satırlar olarak görünür; işaretledikçe günlüğe eklenir, "tümünü ekle" ile hepsini tek seferde ekleyebilirsiniz.',
       },
     ],
   },

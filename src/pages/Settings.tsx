@@ -13,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useSubscriptionContext } from '@/contexts/SubscriptionContext';
 import { PAYMENTS_ENABLED } from '@/config/features';
 import { UpgradeDialog } from '@/components/UpgradeDialog';
-import { FoodListUploader } from '@/components/FoodListUploader';
+import { DietListEditor } from '@/components/DietListEditor';
 import { MeasurementUploader } from '@/components/MeasurementUploader';
 import { ReminderSettings } from '@/components/ReminderSettings';
 import { MyDietitianCard } from '@/components/MyDietitianCard';
@@ -234,7 +234,7 @@ const Settings = () => {
           <>
             <MyDietitianCard userId={user.id} />
 
-            <FoodListUploader userId={user.id} />
+            <DietListEditor userId={user.id} />
 
             <MeasurementUploader userId={user.id} />
 
