@@ -8,6 +8,7 @@ import { MetabolicScoreCard } from '@/components/metabolic/MetabolicScoreCard';
 import { WhatIfSimulator } from '@/components/metabolic/WhatIfSimulator';
 import { MetabolicInsights } from '@/components/metabolic/MetabolicInsights';
 import { MeasurementHistory } from '@/components/metabolic/MeasurementHistory';
+import { WeightForecast } from '@/components/WeightForecast';
 import { Loader2, Dna } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useSubscriptionContext } from '@/contexts/SubscriptionContext';
@@ -59,15 +60,17 @@ const MetabolicTwin = () => {
             'Metabolik skor takibi (kalori, su, spor, kafein)',
             'What-if senaryoları ("500 kcal azaltsam?")',
             'Kişiselleştirilmiş metabolik içgörüler',
+            'AI kilo tahmini (1 hafta, 1 ay, 3 ay)',
           ]}
         >
           <Tabs defaultValue="profile" className="space-y-6">
-            <TabsList className="grid w-full grid-cols-5">
+            <TabsList className="grid w-full grid-cols-3 sm:grid-cols-6 h-auto">
               <TabsTrigger value="profile">Profil</TabsTrigger>
               <TabsTrigger value="measurements">Ölçümler</TabsTrigger>
               <TabsTrigger value="score">Skor</TabsTrigger>
               <TabsTrigger value="whatif">What-If</TabsTrigger>
               <TabsTrigger value="insights">Analiz</TabsTrigger>
+              <TabsTrigger value="forecast">Tahmin</TabsTrigger>
             </TabsList>
 
             <TabsContent value="measurements">
@@ -88,6 +91,10 @@ const MetabolicTwin = () => {
 
             <TabsContent value="insights">
               <MetabolicInsights profile={profile} recentMetrics={recentMetrics} />
+            </TabsContent>
+
+            <TabsContent value="forecast">
+              <WeightForecast userId={user.id} />
             </TabsContent>
           </Tabs>
         </PremiumGate>

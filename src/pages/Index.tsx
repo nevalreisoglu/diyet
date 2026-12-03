@@ -12,7 +12,6 @@ import { WaterTracker } from '@/components/WaterTracker';
 import { BeverageTracker } from '@/components/BeverageTracker';
 import { ExerciseTracker } from '@/components/ExerciseTracker';
 import { AchievementBadges } from '@/components/AchievementBadges';
-import { WeightForecast } from '@/components/WeightForecast';
 import { useAuth } from '@/hooks/useAuth';
 import { useNutritionData } from '@/hooks/useNutritionData';
 import { useMealSchedules } from '@/hooks/useMealSchedules';
@@ -211,24 +210,6 @@ const Index = () => {
         >
           <AchievementBadges earnedTypes={earnedAchievementTypes} />
         </PremiumGate>
-
-        {/* AI Weight Forecast Section */}
-        <section className="space-y-4">
-          <h2 className="text-lg font-semibold text-foreground">AI Kilo Tahmini</h2>
-          <PremiumGate
-            isPremium={isPremium}
-            createCheckout={createCheckout}
-            featureLabel="AI Kilo Tahmini"
-            bullets={[
-              '90 günlük veriye dayalı tahminler',
-              '1 hafta, 1 ay ve 3 aylık projeksiyonlar',
-              'AI destekli model istatistikleri (R², EWMA)',
-              'Hedefinize ulaşma süresi tahmini',
-            ]}
-          >
-            <WeightForecast userId={user?.id} />
-          </PremiumGate>
-        </section>
 
         {/* Trackers Section */}
         <section className="space-y-4">

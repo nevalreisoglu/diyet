@@ -160,7 +160,7 @@ const sections = [
       {
         name: 'AI Kilo Tahmini',
         premium: true,
-        desc: 'Son 90 günlük verinize göre gelecek 1 hafta, 1 ay ve 3 ay için kilo tahmini üretir. Hedefe ulaşma tarihini, güven aralıklarını ve farklı tahmin modellerini gösterir.',
+        desc: 'Metabolik sayfasındaki "Tahmin" sekmesinde bulunur. Son 90 günlük verinize göre gelecek 1 hafta, 1 ay ve 3 ay için kilo tahmini üretir. Hedefe ulaşma tarihini, güven aralıklarını ve farklı tahmin modellerini gösterir.',
       },
       {
         name: 'Haftalık Grafikler',
