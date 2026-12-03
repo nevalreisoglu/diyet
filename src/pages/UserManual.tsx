@@ -88,10 +88,6 @@ const sections = [
         desc: 'Öğün ekleme penceresindeki barkod simgesine basın; paketin barkodunu kamerayla okutun ya da numarasını yazın. Ürün bilgisi Open Food Facts veri tabanından gelir; gram miktarını girince kalori ve makrolar otomatik hesaplanır.',
       },
       {
-        name: 'Makro Takibi',
-        desc: 'Ana sayfadaki "Makrolar" kartı günün protein, karbonhidrat ve yağ toplamını kalori hedefinden türetilen (%30 / %40 / %30) hedeflere göre gösterir. Fotoğraf ve barkodla eklenen yiyeceklerde makrolar otomatik gelir; elle girilenlerde ve diyet listenizdekilerde yalnızca kalori sayılır.',
-      },
-      {
         name: 'Hatırlatıcılar',
         desc: 'Ayarlar → Hatırlatıcılar bölümünden öğün saati ve su molası bildirimlerini açın. Öğün bildirimlerinde o öğün için listenizdeki yiyecekler görünür. Telefon uygulamasında bildirimler arka planda gelir; tarayıcıda yalnızca uygulama açıkken çalışır.',
       },
@@ -121,7 +117,7 @@ const sections = [
       },
       {
         name: 'Spor Takibi',
-        desc: 'Günlük egzersiz sürenizi dakika olarak girin. Varsayılan hedef 30 dakikadır. Kayıt, günlük rozet ve metabolik hesaplamalar için kullanılır.',
+        desc: 'Günlük egzersiz sürenizi dakika olarak girin. Varsayılan hedef 30 dakikadır. Kayıt, metabolik hesaplamalar için kullanılır.',
       },
     ],
   },
@@ -153,14 +149,9 @@ const sections = [
     premium: true,
     items: [
       {
-        name: 'Başarı Rozetleri',
-        premium: true,
-        desc: 'Günlük hedeflere ulaştığınızda rozet kazanırsınız: Spor Yıldızı (30+ dk egzersiz), Kalori Ustası (kalori hedefine ulaş), Su Kahramanı (su hedefine ulaş), Kafein Kontrolcüsü (≤3 fincan kahve/çay).',
-      },
-      {
         name: 'AI Kilo Tahmini',
         premium: true,
-        desc: 'Son 90 günlük verinize göre gelecek 1 hafta, 1 ay ve 3 ay için kilo tahmini üretir. Hedefe ulaşma tarihini, güven aralıklarını ve farklı tahmin modellerini gösterir.',
+        desc: 'Metabolik sayfasındaki "Tahmin" sekmesinde bulunur. Son 90 günlük verinize göre gelecek 1 hafta, 1 ay ve 3 ay için kilo tahmini üretir. Hedefe ulaşma tarihini, güven aralıklarını ve farklı tahmin modellerini gösterir.',
       },
       {
         name: 'Haftalık Grafikler',

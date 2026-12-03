@@ -177,7 +177,7 @@ const Settings = () => {
             {isPremium ? (
               <div className="space-y-3">
                 <div className="grid grid-cols-2 gap-2 text-sm">
-                  {['Yemek kaydı', 'Kalori takibi', 'AI fotoğraf tanıma', 'Haftalık grafikler', 'Metabolik ikiz', 'Kilo tahmini (AI)', 'Başarı rozetleri'].map((f) => (
+                  {['Yemek kaydı', 'Kalori takibi', 'AI fotoğraf tanıma', 'Haftalık grafikler', 'Metabolik ikiz', 'Kilo tahmini (AI)'].map((f) => (
                     <div key={f} className="flex items-center gap-1.5 text-foreground">
                       <Check className="h-3.5 w-3.5 text-green-500 shrink-0" />
                       {f}

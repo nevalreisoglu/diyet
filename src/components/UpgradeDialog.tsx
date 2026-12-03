@@ -17,7 +17,6 @@ const features: { label: string; free: boolean | string; premium: boolean | stri
   { label: 'Haftalık grafikler',  free: false, premium: true },
   { label: 'Metabolik ikiz',      free: false, premium: true },
   { label: 'Kilo tahmini (AI)',   free: false, premium: true },
-  { label: 'Başarı rozetleri',    free: false, premium: true },
 ];
 
 function Cell({ value }: { value: boolean | string }) {

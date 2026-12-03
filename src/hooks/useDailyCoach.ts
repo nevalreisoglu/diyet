@@ -30,7 +30,6 @@ export interface CoachStats {
     bodyFatPct: number | null;
     bodyFatDelta: number | null;
   } | null;
-  achievements: string[];
 }
 
 // Gemini'nin günlük kotasını korumak için yenileme aralığı
