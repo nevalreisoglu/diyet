@@ -2,8 +2,6 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Header } from '@/components/Header';
 import { CalorieProgress } from '@/components/CalorieProgress';
-import { MacroStats } from '@/components/MacroStats';
-import { sumMacros } from '@/lib/macros';
 import type { NewFood } from '@/hooks/useNutritionData';
 import { QuickStats } from '@/components/QuickStats';
 import { MealCard } from '@/components/MealCard';
@@ -73,9 +71,6 @@ const Index = () => {
     [customFoods, getMealFoods]
   );
 
-  const allFoods = useMemo(() => meals.flatMap((m) => m.foods), [meals]);
-  const macroTotals = useMemo(() => sumMacros(allFoods), [allFoods]);
-  const itemsWithoutMacros = allFoods.filter((f) => f.protein == null && f.carbs == null && f.fat == null).length;
 
   const buildCoachStats = (): CoachStats => {
     const latest = measurements[0];
@@ -175,9 +170,6 @@ const Index = () => {
       <main className="container max-w-4xl mx-auto px-4 sm:px-6 pt-8 pb-safe space-y-8">
         {/* Calorie Progress */}
         <CalorieProgress current={totalCalories} target={targetCalories} />
-
-        {/* Macros */}
-        <MacroStats totals={macroTotals} targetCalories={targetCalories} itemsWithoutMacros={itemsWithoutMacros} />
 
         {/* Quick Stats */}
         <QuickStats
