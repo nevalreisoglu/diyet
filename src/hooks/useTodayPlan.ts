@@ -26,6 +26,7 @@ export const useTodayPlan = (userId: string | undefined) => {
         carbs: i.carbs,
         fat: i.fat,
         meal_type: i.meal_type,
+        option_group: i.option_group,
       })));
     } catch (error) {
       console.error('Error fetching today plan:', error);

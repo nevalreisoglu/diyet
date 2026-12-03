@@ -13,6 +13,7 @@ export interface PlanItem {
   carbs: number | null;
   fat: number | null;
   sort_order: number;
+  option_group: number;
 }
 
 export interface PlanDay {
@@ -28,7 +29,11 @@ export interface NewPlanItem {
   protein?: number | null;
   carbs?: number | null;
   fat?: number | null;
+  option_group?: number;
 }
+
+// 1. set varsayılandır; sütunu yalnızca gerektiğinde gönder ki eski şemada da ekleme çalışsın
+const optionField = (group: number | undefined) => (group && group > 1 ? { option_group: group } : {});
 
 const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 
@@ -40,17 +45,26 @@ export const fetchPlanForDate = async (clientId: string, date: string) => {
     .eq('plan_date', date)
     .maybeSingle();
   if (error) throw error;
-  if (!day) return { day: null as PlanDay | null, items: [] as PlanItem[] };
-  const { data: items, error: itemsError } = await supabase
+  if (!day) return { day: null as PlanDay | null, items: [] as PlanItem[], optionsSupported: true };
+  const baseColumns = 'id, meal_type, name, calories, protein, carbs, fat, sort_order';
+  const query = (columns: string) => supabase
     .from('plan_items')
-    .select('id, meal_type, name, calories, protein, carbs, fat, sort_order')
+    .select(columns)
     .eq('plan_day_id', day.id)
     .order('sort_order')
     .order('created_at');
+  let optionsSupported = true;
+  let { data: items, error: itemsError } = await query(`${baseColumns}, option_group`);
+  // option_group sütunu henüz eklenmemiş veritabanında plan yine de açılsın
+  if (itemsError && (itemsError.code === '42703' || itemsError.code === 'PGRST204' || /option_group/.test(itemsError.message ?? ''))) {
+    optionsSupported = false;
+    ({ data: items, error: itemsError } = await query(baseColumns));
+  }
   if (itemsError) throw itemsError;
   return {
     day: day as PlanDay,
-    items: (items ?? []).map((i: any) => ({ ...i, protein: num(i.protein), carbs: num(i.carbs), fat: num(i.fat) })) as PlanItem[],
+    items: (items ?? []).map((i: any) => ({ ...i, protein: num(i.protein), carbs: num(i.carbs), fat: num(i.fat), option_group: i.option_group ?? 1 })) as PlanItem[],
+    optionsSupported,
   };
 };
 
@@ -60,6 +74,7 @@ export const usePlanDay = (dietitianId: string | undefined, clientId: string | u
   const [items, setItems] = useState<PlanItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [optionsSupported, setOptionsSupported] = useState(true);
   const { toast } = useToast();
 
   const refetch = useCallback(async () => {
@@ -68,6 +83,7 @@ export const usePlanDay = (dietitianId: string | undefined, clientId: string | u
       const result = await fetchPlanForDate(clientId, date);
       setDay(result.day);
       setItems(result.items);
+      setOptionsSupported(result.optionsSupported);
     } catch (error) {
       console.error('Error fetching plan:', error);
     } finally {
@@ -121,6 +137,7 @@ export const usePlanDay = (dietitianId: string | undefined, clientId: string | u
         carbs: it.carbs ?? null,
         fat: it.fat ?? null,
         sort_order: base + i,
+        ...optionField(it.option_group),
       }))
     );
     if (error) throw error;
@@ -161,6 +178,7 @@ export const usePlanDay = (dietitianId: string | undefined, clientId: string | u
             carbs: it.carbs,
             fat: it.fat,
             sort_order: i,
+            ...optionField(it.option_group),
           }))
         );
         if (error) throw error;
@@ -206,5 +224,5 @@ export const usePlanDay = (dietitianId: string | undefined, clientId: string | u
     if (error) throw error;
   });
 
-  return { day, items, loading, saving, addItems, removeItem, saveNote, clearDay, copyTo, copyToNextDays, estimateMissing, updateCalories, refetch };
+  return { day, items, loading, saving, optionsSupported, addItems, removeItem, saveNote, clearDay, copyTo, copyToNextDays, estimateMissing, updateCalories, refetch };
 };

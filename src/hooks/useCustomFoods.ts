@@ -12,6 +12,8 @@ export interface CustomFood {
   meal_type: string | null;
   day_label?: string | null;
   day_index?: number | null;
+  // Diyetisyen planından gelen satırlarda öğün içi alternatif set numarası
+  option_group?: number | null;
   created_at?: string;
 }
 

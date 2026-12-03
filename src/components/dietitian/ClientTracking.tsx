@@ -9,6 +9,7 @@ import { fetchPlanForDate, PlanItem } from '@/hooks/usePlanDay';
 import { useHistoryData } from '@/hooks/useHistoryData';
 import { computePlanAdherence } from '@/lib/planAdherence';
 import { addDays, formatDateLong, todayStr } from '@/lib/dates';
+import { splitOptions } from '@/lib/planOptions';
 
 const mealTypes: MealType[] = ['breakfast', 'snack1', 'lunch', 'snack2', 'dinner', 'snack3'];
 const normalize = (s: string) => s.trim().toLocaleLowerCase('tr-TR');
@@ -74,7 +75,7 @@ export const ClientTracking = ({ clientId, targetCalories, targetWaterMl }: Prop
 
   const adherence = useMemo(() => {
     if (!detail) return null;
-    const planned = detail.plan.map((p) => ({ id: p.id, name: p.name, calories: p.calories, protein: p.protein, carbs: p.carbs, fat: p.fat, meal_type: p.meal_type }));
+    const planned = detail.plan.map((p) => ({ id: p.id, name: p.name, calories: p.calories, protein: p.protein, carbs: p.carbs, fat: p.fat, meal_type: p.meal_type, option_group: p.option_group }));
     return computePlanAdherence(planned, (m) => detail.foodsByMeal[m]);
   }, [detail]);
 
@@ -135,15 +136,22 @@ export const ClientTracking = ({ clientId, targetCalories, targetWaterMl }: Prop
                     <CardTitle className="text-sm">{mealTypeIcons[mealType]} {mealTypeLabels[mealType]}</CardTitle>
                   </CardHeader>
                   <CardContent className="pt-0 space-y-1">
-                    {planned.map((p) => {
-                      const done = eatenNames.includes(normalize(p.name));
-                      return (
-                        <div key={p.id} className={`flex items-center justify-between text-sm px-2 py-1 rounded ${done ? 'bg-green-500/10' : 'bg-secondary/40'}`}>
-                          <span className={done ? 'text-foreground' : 'text-muted-foreground'}>{done ? '✓' : '○'} {p.name}</span>
-                          <span className="text-xs text-muted-foreground">{p.calories} kcal</span>
-                        </div>
-                      );
-                    })}
+                    {splitOptions(planned).map((option, optionIndex, all) => (
+                      <div key={option.group} className="space-y-1">
+                        {all.length > 1 && (
+                          <p className="text-[11px] font-medium text-muted-foreground pt-1">{optionIndex > 0 ? 'veya · ' : ''}Seçenek {optionIndex + 1}</p>
+                        )}
+                        {option.items.map((p) => {
+                          const done = eatenNames.includes(normalize(p.name));
+                          return (
+                            <div key={p.id} className={`flex items-center justify-between text-sm px-2 py-1 rounded ${done ? 'bg-green-500/10' : 'bg-secondary/40'}`}>
+                              <span className={done ? 'text-foreground' : 'text-muted-foreground'}>{done ? '✓' : '○'} {p.name}</span>
+                              <span className="text-xs text-muted-foreground">{p.calories} kcal</span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ))}
                     {eaten.filter((f) => !plannedNames.includes(normalize(f.name))).map((f) => (
                       <div key={f.id} className="flex items-center justify-between text-sm px-2 py-1 rounded bg-amber-500/10">
                         <span className="text-foreground">+ {f.name} <span className="text-[10px] text-amber-700 dark:text-amber-400">liste dışı</span></span>
