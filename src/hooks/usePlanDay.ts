@@ -174,36 +174,6 @@ export const usePlanDay = (dietitianId: string | undefined, clientId: string | u
 
   const copyToNextDays = (count: number) => copyTo(Array.from({ length: count }, (_, i) => addDays(date, i + 1)));
 
-  // Danışanın kendi yüklediği listeyi bu güne aktarır
-  const importClientList = () => run('Liste aktarma', async () => {
-    const { data, error } = await supabase
-      .from('custom_foods')
-      .select('name, calories, protein, carbs, fat, meal_type')
-      .eq('user_id', clientId!)
-      .not('meal_type', 'is', null)
-      .order('name');
-    if (error) throw error;
-    if (!data || data.length === 0) {
-      toast({ title: 'Liste boş', description: 'Danışanın yüklediği bir liste yok.' });
-      return;
-    }
-    const d = await ensureDay();
-    const { error: insertError } = await supabase.from('plan_items').insert(
-      data.map((f: any, i: number) => ({
-        plan_day_id: d.id,
-        client_id: clientId!,
-        meal_type: f.meal_type,
-        name: f.name,
-        calories: f.calories ?? 0,
-        protein: f.protein,
-        carbs: f.carbs,
-        fat: f.fat,
-        sort_order: items.length + i,
-      }))
-    );
-    if (insertError) throw insertError;
-  });
-
   const invokeAssist = async (body: Record<string, unknown>) => {
     const { data, error } = await supabase.functions.invoke('plan-assist', { body });
     if (error) throw new Error(data?.error || error.message);
@@ -231,36 +201,10 @@ export const usePlanDay = (dietitianId: string | undefined, clientId: string | u
     toast({ title: 'Kaloriler hesaplandı', description: `${missing.length} satır güncellendi.` });
   });
 
-  // Serbest metni öğünlere dağıtıp kalorileriyle birlikte ekler
-  const parseText = (text: string) => run('Metni işleme', async () => {
-    const results = await invokeAssist({ mode: 'parse', text });
-    const valid = results.filter((r) => r.mealType);
-    if (valid.length === 0) {
-      toast({ title: 'Yiyecek bulunamadı', description: 'Metinde öğün/yiyecek tanınamadı.', variant: 'destructive' });
-      return;
-    }
-    const d = await ensureDay();
-    const { error } = await supabase.from('plan_items').insert(
-      valid.map((r, i) => ({
-        plan_day_id: d.id,
-        client_id: clientId!,
-        meal_type: r.mealType!,
-        name: r.name,
-        calories: r.calories,
-        protein: r.protein,
-        carbs: r.carbs,
-        fat: r.fat,
-        sort_order: items.length + i,
-      }))
-    );
-    if (error) throw error;
-    toast({ title: 'Plan eklendi', description: `${valid.length} yiyecek öğünlere dağıtıldı.` });
-  });
-
   const updateCalories = (id: string, calories: number) => run('Güncelleme', async () => {
     const { error } = await supabase.from('plan_items').update({ calories }).eq('id', id);
     if (error) throw error;
   });
 
-  return { day, items, loading, saving, addItems, removeItem, saveNote, clearDay, copyTo, copyToNextDays, importClientList, estimateMissing, parseText, updateCalories, refetch };
+  return { day, items, loading, saving, addItems, removeItem, saveNote, clearDay, copyTo, copyToNextDays, estimateMissing, updateCalories, refetch };
 };

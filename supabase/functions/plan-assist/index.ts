@@ -88,23 +88,7 @@ serve(async (req) => {
 
     let items: ReturnType<typeof cleanItem>[] = [];
 
-    if (mode === 'parse') {
-      const text = typeof body.text === 'string' ? body.text.trim() : '';
-      if (!text) return json({ error: 'Metin gerekli' }, 400);
-      const prompt = `Sen bir diyetisyen asistanısın. Aşağıdaki günlük beslenme planı metnini öğünlere ayır ve her yiyeceği listele.
-
-Yanıtını SADECE şu JSON formatında ver:
-{"items": [{"mealType": "breakfast|snack1|lunch|snack2|dinner|snack3", "name": "Türkçe yiyecek adı (porsiyon)", "calories": sayı, "protein": sayı, "carbs": sayı, "fat": sayı}]}
-
-Öğün eşlemesi: kahvaltı -> breakfast, 1. ara öğün/kuşluk -> snack1, öğle -> lunch, 2. ara öğün/ikindi -> snack2, akşam -> dinner, 3. ara öğün/gece -> snack3. Öğün belirtilmemişse metindeki sıraya göre en mantıklı öğüne koy.
-${RULES}
-
---- PLAN ---
-${text.slice(0, 8000)}
---- PLAN SONU ---`;
-      const parsed = await callGemini(GEMINI_API_KEY, prompt);
-      items = (Array.isArray(parsed?.items) ? parsed.items : []).map(cleanItem).filter(Boolean).slice(0, MAX_ITEMS);
-    } else if (mode === 'estimate') {
+    if (mode === 'estimate') {
       const names: string[] = Array.isArray(body.items)
         ? body.items.map((i: any) => (typeof i?.name === 'string' ? i.name.trim() : '')).filter(Boolean).slice(0, MAX_ITEMS)
         : [];

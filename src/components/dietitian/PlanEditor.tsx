@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react';
-import { ChevronLeft, ChevronRight, Loader2, Plus, X, CopyPlus, ListPlus, Trash2, StickyNote, Sparkles, FileText, Calculator } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Loader2, Plus, X, CopyPlus, Trash2, StickyNote, Calculator } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -26,8 +26,6 @@ export const PlanEditor = ({ dietitianId, clientId, date, onDateChange }: Props)
   const [note, setNote] = useState('');
   const [drafts, setDrafts] = useState<Partial<Record<MealType, string>>>({});
   const [copyDate, setCopyDate] = useState(addDays(date, 1));
-  const [textOpen, setTextOpen] = useState(false);
-  const [freeText, setFreeText] = useState('');
   const [editingCal, setEditingCal] = useState<{ id: string; value: string } | null>(null);
   const listId = useId();
   const suggestions = usePlanSuggestions(clientId, plan.items.length);
@@ -66,46 +64,13 @@ export const PlanEditor = ({ dietitianId, clientId, date, onDateChange }: Props)
         </Button>
       </div>
 
-      <div className="flex flex-wrap gap-2 items-center">
-        <Button variant={textOpen ? 'default' : 'outline'} size="sm" onClick={() => setTextOpen((v) => !v)} className="gap-1.5">
-          <FileText className="h-4 w-4" /> Günü yazarak gir
-        </Button>
-        <Button variant="outline" size="sm" onClick={plan.importClientList} disabled={plan.saving} className="gap-1.5">
-          <ListPlus className="h-4 w-4" /> Danışanın listesinden al
-        </Button>
-        {missingCount > 0 && (
+      {missingCount > 0 && (
+        <div className="flex flex-wrap gap-2 items-center">
           <Button size="sm" onClick={plan.estimateMissing} disabled={plan.saving} className="gap-1.5">
             {plan.saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Calculator className="h-4 w-4" />}
             Kalorileri hesapla ({missingCount})
           </Button>
-        )}
-      </div>
-
-      {textOpen && (
-        <Card className="border-primary/30">
-          <CardContent className="pt-4 space-y-2">
-            <p className="text-xs text-muted-foreground">
-              Günün planını serbest yazın; AI öğünlere dağıtır ve kalorileri hesaplar. Örn: <span className="italic">Kahvaltı: 2 yumurta, peynir, domates · Ara: 1 elma · Öğle: ızgara tavuk 150 g, bulgur 4 kaşık</span>
-            </p>
-            <Textarea value={freeText} onChange={(e) => setFreeText(e.target.value)} rows={5} placeholder={'Kahvaltı: ...\nAra öğün: ...\nÖğle: ...'} />
-            <div className="flex gap-2">
-              <Button
-                size="sm"
-                disabled={plan.saving || !freeText.trim()}
-                onClick={async () => {
-                  await plan.parseText(freeText);
-                  setFreeText('');
-                  setTextOpen(false);
-                }}
-                className="gap-1.5"
-              >
-                {plan.saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-                Öğünlere dağıt
-              </Button>
-              <Button size="sm" variant="ghost" onClick={() => setTextOpen(false)}>Kapat</Button>
-            </div>
-          </CardContent>
-        </Card>
+        </div>
       )}
 
       {plan.loading ? (
