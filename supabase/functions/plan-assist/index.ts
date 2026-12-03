@@ -39,13 +39,13 @@ const RULES = `Kurallar:
 - Belirtilen porsiyona göre toplam kalori (kcal) ve protein/karbonhidrat/yağ gramlarını tahmin et; porsiyon yoksa standart bir porsiyon varsay
 - Sayıları sayı olarak ver, birim yazma; virgül yerine nokta kullan`;
 
-async function callGemini(apiKey: string, prompt: string, extraPart?: Record<string, unknown>): Promise<any> {
+async function callGemini(apiKey: string, prompt: string): Promise<any> {
   const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', {
     method: 'POST',
     headers: { 'x-goog-api-key': apiKey, 'Content-Type': 'application/json' },
     body: JSON.stringify({
       generationConfig: { responseMimeType: 'application/json' },
-      contents: [{ parts: extraPart ? [{ text: prompt }, extraPart] : [{ text: prompt }] }],
+      contents: [{ parts: [{ text: prompt }] }],
     }),
   });
   if (!res.ok) {
@@ -88,42 +88,7 @@ serve(async (req) => {
 
     let items: ReturnType<typeof cleanItem>[] = [];
 
-    if (mode === 'file') {
-      // Dosya/metinden gün gün plan çıkarır; satırlar dayIndex ile işaretlenir
-      const { fileBase64, mimeType, text } = body;
-      const hasFile = typeof fileBase64 === 'string' && fileBase64.length > 0 && typeof mimeType === 'string';
-      const hasText = typeof text === 'string' && text.trim().length > 0;
-      if (!hasFile && !hasText) return json({ error: 'Dosya içeriği gerekli' }, 400);
-      if (hasFile && !/^(application\/pdf|image\/(jpeg|png|webp|gif))$/.test(mimeType)) return json({ error: 'Desteklenmeyen dosya türü' }, 400);
-      const source = hasFile ? (mimeType === 'application/pdf' ? 'Bu PDF dosyasındaki' : 'Bu görseldeki') : 'Aşağıdaki metindeki';
-      const prompt = `Sen bir diyetisyen asistanısın. ${source} beslenme planını gün gün ve öğün öğün çıkar.
-
-Yanıtını SADECE şu JSON formatında ver:
-{"days": [{"label": "gün etiketi (Pazartesi, 1. Gün...) veya günlere ayrılmamışsa null", "everyDay": false, "items": [{"mealType": "breakfast|snack1|lunch|snack2|dinner|snack3", "name": "Türkçe yiyecek adı (porsiyon)", "calories": sayı, "protein": sayı, "carbs": sayı, "fat": sayı}]}]}
-
-Öğün eşlemesi, öncelik sırasıyla: 1) başlıkta saat varsa saate göre: 06:00-10:30 breakfast, 10:30-11:30 snack1, 11:30-15:00 lunch, 15:00-17:00 snack2, 17:00-21:00 dinner, 21:00 sonrası snack3; 2) saat yoksa başlığa göre: kahvaltı/sabah/ilk öğün -> breakfast, öğle -> lunch, akşam -> dinner, kuşluk -> snack1, ikindi -> snack2, gece/yatmadan önce -> snack3; 3) başlık "ara öğün" olsa bile et/tavuk/balık/pilav/çorba gibi ana yemekler içeriyorsa ve öğle saatlerine denk geliyorsa lunch. Günde yalnızca 3 ana öğün varsa sırayla breakfast/lunch/dinner; ana öğünleri ASLA snack yapma. Ortak "ara öğün seçenekleri" bölümünü snack1/snack2'ye, "akşam için" olanları snack3'e dağıt. Su/maden suyu/sade çay gibi kalorisiz içecekleri alma.
-- Plan günlere ayrılmışsa her günü belgedeki sırayla ayrı bir "days" öğesi yap; ayrılmamışsa tek öğe ve label null
-- Tüm günler için ortak verilen bölümleri (örn. ara öğünler, "her gün") ayrı bir "days" öğesine koy, "everyDay": true yap; günlerin içine tekrar yazma
-- Alternatifleri ("veya", "seçenek") aynı güne ayrı yiyecek olarak ekle
-${RULES}${hasText ? `\n\n--- PLAN ---\n${text.slice(0, 20000)}\n--- PLAN SONU ---` : ''}`;
-      const parsed = await callGemini(GEMINI_API_KEY, prompt, hasFile ? { inlineData: { mimeType, data: fileBase64 } } : undefined);
-      const allDays = (Array.isArray(parsed?.days) ? parsed.days : []).filter((d: any) => Array.isArray(d?.items) && d.items.length > 0);
-      const isEveryDay = (d: any) => d.everyDay === true || (typeof d.label === 'string' && /(her ?gün|tüm günler|bütün günler|ortak|genel)/i.test(d.label));
-      const days = allDays.filter((d: any) => !isEveryDay(d));
-      const everyDay = allDays.filter(isEveryDay);
-      items = [
-        ...days.flatMap((d: any, dayIndex: number) =>
-          d.items.map(cleanItem).filter(Boolean).map((it: any) => ({
-            ...it,
-            dayIndex,
-            dayLabel: typeof d.label === 'string' && d.label.trim() ? d.label.trim() : `${dayIndex + 1}. Gün`,
-          }))
-        ),
-        ...everyDay.flatMap((d: any) =>
-          d.items.map(cleanItem).filter(Boolean).map((it: any) => ({ ...it, dayIndex: -1, dayLabel: 'Her gün' }))
-        ),
-      ].slice(0, 300);
-    } else if (mode === 'parse') {
+    if (mode === 'parse') {
       const text = typeof body.text === 'string' ? body.text.trim() : '';
       if (!text) return json({ error: 'Metin gerekli' }, 400);
       const prompt = `Sen bir diyetisyen asistanısın. Aşağıdaki günlük beslenme planı metnini öğünlere ayır ve her yiyeceği listele.
