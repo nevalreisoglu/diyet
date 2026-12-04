@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useCustomFoods, CustomFood } from '@/hooks/useCustomFoods';
 import { fetchPlanForDate, PlanDay } from '@/hooks/usePlanDay';
+import { MealLabels } from '@/types/nutrition';
 import { todayStr } from '@/lib/dates';
 import { selectTodayGroup } from '@/lib/dayPlan';
 
@@ -11,13 +12,15 @@ export const useTodayPlan = (userId: string | undefined) => {
   const { customFoods, loading: ownLoading } = useCustomFoods(userId);
   const [planItems, setPlanItems] = useState<CustomFood[]>([]);
   const [planDay, setPlanDay] = useState<PlanDay | null>(null);
+  const [planLabels, setPlanLabels] = useState<MealLabels>({});
   const [planLoading, setPlanLoading] = useState(true);
 
   const refetch = useCallback(async () => {
     if (!userId) return;
     try {
-      const { day, items } = await fetchPlanForDate(userId, todayStr());
+      const { day, items, labels } = await fetchPlanForDate(userId, todayStr());
       setPlanDay(day);
+      setPlanLabels(labels);
       setPlanItems(items.map((i) => ({
         id: i.id,
         name: i.name,
@@ -47,6 +50,7 @@ export const useTodayPlan = (userId: string | undefined) => {
     plannedFoods: hasDietitianPlan ? planItems : ownToday.foods,
     dayLabel: hasDietitianPlan ? null : ownToday.label,
     note: planDay?.note ?? null,
+    mealLabels: hasDietitianPlan ? planLabels : {},
     source,
     loading: ownLoading || planLoading,
     refetch,

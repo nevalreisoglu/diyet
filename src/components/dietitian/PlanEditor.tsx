@@ -1,10 +1,10 @@
 import { useEffect, useId, useState } from 'react';
-import { ChevronLeft, ChevronRight, Loader2, Plus, X, CopyPlus, Trash2, StickyNote, Calculator, Split } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Loader2, Plus, X, CopyPlus, Trash2, StickyNote, Calculator, Split, Pencil } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { MealType, mealTypeLabels, mealTypeIcons } from '@/types/nutrition';
+import { MAX_MEAL_LABEL_LENGTH, MealType, mealLabel, mealTypeIcons } from '@/types/nutrition';
 import { usePlanDay, PlanItem } from '@/hooks/usePlanDay';
 import { usePlanSuggestions } from '@/hooks/usePlanSuggestions';
 import { addDays, formatDateLong, todayStr } from '@/lib/dates';
@@ -42,6 +42,7 @@ export const PlanEditor = ({ dietitianId, clientId, date, onDateChange }: Props)
   const [openOptions, setOpenOptions] = useState<Partial<Record<MealType, number>>>({});
   const [copyDate, setCopyDate] = useState(addDays(date, 1));
   const [editingCal, setEditingCal] = useState<{ id: string; value: string } | null>(null);
+  const [editingName, setEditingName] = useState<{ mealType: MealType; value: string } | null>(null);
   const [hidden, setHidden] = useState<MealType[]>(() => readHidden(clientId));
   const listId = useId();
   const suggestions = usePlanSuggestions(clientId, plan.items.length);
@@ -53,6 +54,7 @@ export const PlanEditor = ({ dietitianId, clientId, date, onDateChange }: Props)
   useEffect(() => {
     setOpenOptions({});
     setDrafts({});
+    setEditingName(null);
   }, [date, clientId]);
 
   useEffect(() => {
@@ -68,10 +70,25 @@ export const PlanEditor = ({ dietitianId, clientId, date, onDateChange }: Props)
     }
   };
 
+  const labelOf = (mealType: MealType) => mealLabel(mealType, plan.mealLabels);
+
+  const saveName = async () => {
+    if (!editingName) return;
+    const { mealType, value } = editingName;
+    setEditingName(null);
+    if (value.trim() !== labelOf(mealType)) await plan.renameMeal(mealType, value);
+  };
+
+  // Geri eklenen kart, adı hemen yazılabilsin diye düzenleme kipinde açılır
+  const showMeal = (mealType: MealType) => {
+    updateHidden(hidden.filter((h) => h !== mealType));
+    if (plan.labelsSupported) setEditingName({ mealType, value: labelOf(mealType) });
+  };
+
   const hideMeal = async (mealType: MealType) => {
     const count = plan.items.filter((i) => i.meal_type === mealType).length;
     if (count > 0) {
-      if (!window.confirm(`${mealTypeLabels[mealType]} öğünündeki ${count} satır bu günden silinsin mi?`)) return;
+      if (!window.confirm(`${labelOf(mealType)} öğünündeki ${count} satır bu günden silinsin mi?`)) return;
       await plan.removeMeal(mealType);
     }
     setOpenOptions((o) => ({ ...o, [mealType]: undefined }));
@@ -151,10 +168,33 @@ export const PlanEditor = ({ dietitianId, clientId, date, onDateChange }: Props)
               <Card key={mealType}>
                 <CardHeader className="py-3">
                   <CardTitle className="text-sm flex items-center justify-between">
-                    <span>{mealTypeIcons[mealType]} {mealTypeLabels[mealType]}</span>
-                    <span className="flex items-center gap-1.5 text-xs font-normal text-muted-foreground">
+                    {editingName?.mealType === mealType ? (
+                      <form onSubmit={(e) => { e.preventDefault(); saveName(); }} className="flex flex-1 items-center gap-1.5 mr-2">
+                        <span>{mealTypeIcons[mealType]}</span>
+                        <Input
+                          autoFocus
+                          value={editingName.value}
+                          maxLength={MAX_MEAL_LABEL_LENGTH}
+                          onChange={(e) => setEditingName({ mealType, value: e.target.value })}
+                          onFocus={(e) => e.target.select()}
+                          onBlur={saveName}
+                          onKeyDown={(e) => { if (e.key === 'Escape') setEditingName(null); }}
+                          placeholder="Öğün adı"
+                          aria-label="Öğün adı"
+                          className="h-7 text-sm"
+                        />
+                      </form>
+                    ) : plan.labelsSupported ? (
+                      <button type="button" onClick={() => setEditingName({ mealType, value: labelOf(mealType) })} className="group flex items-center gap-1.5 min-w-0 text-left hover:text-primary" title="Öğün adını değiştir" aria-label={`${labelOf(mealType)} adını değiştir`}>
+                        <span className="truncate">{mealTypeIcons[mealType]} {labelOf(mealType)}</span>
+                        <Pencil className="h-3 w-3 shrink-0 text-muted-foreground group-hover:text-primary" />
+                      </button>
+                    ) : (
+                      <span>{mealTypeIcons[mealType]} {labelOf(mealType)}</span>
+                    )}
+                    <span className="flex shrink-0 items-center gap-1.5 text-xs font-normal text-muted-foreground">
                       {range.max > 0 ? `${formatRange(range)} kcal` : ''}
-                      <button type="button" onClick={() => hideMeal(mealType)} disabled={plan.saving} className="p-1 rounded hover:text-destructive hover:bg-destructive/10" aria-label={`${mealTypeLabels[mealType]} öğününü kaldır`} title="Öğünü kaldır">
+                      <button type="button" onClick={() => hideMeal(mealType)} disabled={plan.saving} className="p-1 rounded hover:text-destructive hover:bg-destructive/10" aria-label={`${labelOf(mealType)} öğününü kaldır`} title="Öğünü kaldır">
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
                     </span>
@@ -225,7 +265,7 @@ export const PlanEditor = ({ dietitianId, clientId, date, onDateChange }: Props)
                             value={drafts[draftKey] ?? ''}
                             onChange={(e) => setDrafts((d) => ({ ...d, [draftKey]: e.target.value }))}
                             placeholder="Yiyecek yaz, Enter'a bas (virgülle birden çok)"
-                            aria-label={hasAlternatives ? `${mealTypeLabels[mealType]} seçenek ${optionIndex + 1} yiyecek` : `${mealTypeLabels[mealType]} yiyecek`}
+                            aria-label={hasAlternatives ? `${labelOf(mealType)} seçenek ${optionIndex + 1} yiyecek` : `${labelOf(mealType)} yiyecek`}
                             className="h-8 text-sm"
                           />
                           <Button type="submit" size="icon" variant="outline" className="h-8 w-8 shrink-0" disabled={plan.saving || !(drafts[draftKey] ?? '').trim()} aria-label="Ekle">
@@ -253,8 +293,8 @@ export const PlanEditor = ({ dietitianId, clientId, date, onDateChange }: Props)
           <div className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-border p-2.5">
             <span className="text-xs font-medium text-muted-foreground">Öğün ekle:</span>
             {addableMeals.map((m) => (
-              <Button key={m} type="button" variant="outline" size="sm" className="h-7 gap-1 text-xs" onClick={() => updateHidden(hidden.filter((h) => h !== m))}>
-                <Plus className="h-3.5 w-3.5" /> {mealTypeIcons[m]} {mealTypeLabels[m]}
+              <Button key={m} type="button" variant="outline" size="sm" className="h-7 gap-1 text-xs" onClick={() => showMeal(m)}>
+                <Plus className="h-3.5 w-3.5" /> {mealTypeIcons[m]} {labelOf(m)}
               </Button>
             ))}
           </div>

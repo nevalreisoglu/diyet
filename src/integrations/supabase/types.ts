@@ -383,9 +383,9 @@ export type Database = {
         Relationships: []
       }
       plan_days: {
-        Row: { id: string; client_id: string; dietitian_id: string; plan_date: string; note: string | null; created_at: string; updated_at: string }
-        Insert: { id?: string; client_id: string; dietitian_id: string; plan_date: string; note?: string | null; created_at?: string; updated_at?: string }
-        Update: { id?: string; client_id?: string; dietitian_id?: string; plan_date?: string; note?: string | null; created_at?: string; updated_at?: string }
+        Row: { id: string; client_id: string; dietitian_id: string; plan_date: string; note: string | null; meal_labels: Json; created_at: string; updated_at: string }
+        Insert: { id?: string; client_id: string; dietitian_id: string; plan_date: string; note?: string | null; meal_labels?: Json; created_at?: string; updated_at?: string }
+        Update: { id?: string; client_id?: string; dietitian_id?: string; plan_date?: string; note?: string | null; meal_labels?: Json; created_at?: string; updated_at?: string }
         Relationships: []
       }
       plan_items: {

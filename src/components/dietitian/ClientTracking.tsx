@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { supabase } from '@/integrations/supabase/client';
-import { MealType, mealTypeLabels, mealTypeIcons, FoodItem } from '@/types/nutrition';
+import { MealType, MealLabels, mealLabel, mealTypeIcons, FoodItem } from '@/types/nutrition';
 import { fetchPlanForDate, PlanItem } from '@/hooks/usePlanDay';
 import { useHistoryData } from '@/hooks/useHistoryData';
 import { computePlanAdherence } from '@/lib/planAdherence';
@@ -21,6 +21,7 @@ interface DayDetail {
   coffee: number;
   tea: number;
   plan: PlanItem[];
+  mealLabels: MealLabels;
   summary: { headline: string; message: string; focus: string | null } | null;
 }
 
@@ -47,6 +48,7 @@ const fetchDayDetail = async (clientId: string, date: string): Promise<DayDetail
     coffee,
     tea,
     plan: plan.items,
+    mealLabels: plan.day ? plan.labels : {},
     summary: (summary.data as any) ?? null,
   };
 };
@@ -133,7 +135,7 @@ export const ClientTracking = ({ clientId, targetCalories, targetWaterMl }: Prop
               return (
                 <Card key={mealType}>
                   <CardHeader className="py-3">
-                    <CardTitle className="text-sm">{mealTypeIcons[mealType]} {mealTypeLabels[mealType]}</CardTitle>
+                    <CardTitle className="text-sm">{mealTypeIcons[mealType]} {mealLabel(mealType, detail.mealLabels)}</CardTitle>
                   </CardHeader>
                   <CardContent className="pt-0 space-y-1">
                     {splitOptions(planned).map((option, optionIndex, all) => (

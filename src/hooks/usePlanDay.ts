@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
-import { MealType } from '@/types/nutrition';
+import { MAX_MEAL_LABEL_LENGTH, MealLabels, MealType, mealTypeLabels } from '@/types/nutrition';
 import { addDays } from '@/lib/dates';
 
 export interface PlanItem {
@@ -20,6 +20,7 @@ export interface PlanDay {
   id: string;
   plan_date: string;
   note: string | null;
+  meal_labels: MealLabels;
 }
 
 export interface NewPlanItem {
@@ -35,17 +36,58 @@ export interface NewPlanItem {
 // 1. set varsayılandır; sütunu yalnızca gerektiğinde gönder ki eski şemada da ekleme çalışsın
 const optionField = (group: number | undefined) => (group && group > 1 ? { option_group: group } : {});
 
+const isMissingColumn = (error: { code?: string; message?: string } | null, column: string) =>
+  !!error && (error.code === '42703' || error.code === 'PGRST204' || new RegExp(column).test(error.message ?? ''));
+
+// Veritabanından gelen serbest JSON'u bilinen öğünlerle ve kısa metinlerle sınırlar
+const parseLabels = (raw: unknown): MealLabels => {
+  const labels: MealLabels = {};
+  if (!raw || typeof raw !== 'object') return labels;
+  for (const mealType of Object.keys(mealTypeLabels) as MealType[]) {
+    const value = (raw as Record<string, unknown>)[mealType];
+    if (typeof value === 'string' && value.trim()) labels[mealType] = value.trim().slice(0, MAX_MEAL_LABEL_LENGTH);
+  }
+  return labels;
+};
+
+const toPlanDay = (row: any): PlanDay => ({ id: row.id, plan_date: row.plan_date, note: row.note ?? null, meal_labels: parseLabels(row.meal_labels) });
+
+const DAY_COLUMNS = 'id, plan_date, note';
+
 const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 
 export const fetchPlanForDate = async (clientId: string, date: string) => {
-  const { data: day, error } = await supabase
+  const dayQuery = (columns: string) => supabase
     .from('plan_days')
-    .select('id, plan_date, note')
+    .select(columns)
     .eq('client_id', clientId)
     .eq('plan_date', date)
     .maybeSingle();
+  let labelsSupported = true;
+  let { data: dayRow, error }: { data: any; error: any } = await dayQuery(`${DAY_COLUMNS}, meal_labels`);
+  // meal_labels sütunu henüz eklenmemiş veritabanında plan yine de açılsın
+  if (isMissingColumn(error, 'meal_labels')) {
+    labelsSupported = false;
+    ({ data: dayRow, error } = await dayQuery(DAY_COLUMNS));
+  }
   if (error) throw error;
-  if (!day) return { day: null as PlanDay | null, items: [] as PlanItem[], optionsSupported: true };
+  if (!dayRow) {
+    // Planı olmayan gün, öğün adlarını bir önceki planlı günden devralır
+    let labels: MealLabels = {};
+    if (labelsSupported) {
+      const { data: previous } = await supabase
+        .from('plan_days')
+        .select('meal_labels')
+        .eq('client_id', clientId)
+        .lt('plan_date', date)
+        .order('plan_date', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      labels = parseLabels(previous?.meal_labels);
+    }
+    return { day: null as PlanDay | null, items: [] as PlanItem[], optionsSupported: true, labels, labelsSupported };
+  }
+  const day = toPlanDay(dayRow);
   const baseColumns = 'id, meal_type, name, calories, protein, carbs, fat, sort_order';
   const query = (columns: string) => supabase
     .from('plan_items')
@@ -56,13 +98,15 @@ export const fetchPlanForDate = async (clientId: string, date: string) => {
   let optionsSupported = true;
   let { data: items, error: itemsError } = await query(`${baseColumns}, option_group`);
   // option_group sütunu henüz eklenmemiş veritabanında plan yine de açılsın
-  if (itemsError && (itemsError.code === '42703' || itemsError.code === 'PGRST204' || /option_group/.test(itemsError.message ?? ''))) {
+  if (isMissingColumn(itemsError, 'option_group')) {
     optionsSupported = false;
     ({ data: items, error: itemsError } = await query(baseColumns));
   }
   if (itemsError) throw itemsError;
   return {
-    day: day as PlanDay,
+    day,
+    labels: day.meal_labels,
+    labelsSupported,
     items: (items ?? []).map((i: any) => ({ ...i, protein: num(i.protein), carbs: num(i.carbs), fat: num(i.fat), option_group: i.option_group ?? 1 })) as PlanItem[],
     optionsSupported,
   };
@@ -75,6 +119,8 @@ export const usePlanDay = (dietitianId: string | undefined, clientId: string | u
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [optionsSupported, setOptionsSupported] = useState(true);
+  const [mealLabels, setMealLabels] = useState<MealLabels>({});
+  const [labelsSupported, setLabelsSupported] = useState(true);
   const { toast } = useToast();
 
   const refetch = useCallback(async () => {
@@ -84,6 +130,8 @@ export const usePlanDay = (dietitianId: string | undefined, clientId: string | u
       setDay(result.day);
       setItems(result.items);
       setOptionsSupported(result.optionsSupported);
+      setMealLabels(result.labels);
+      setLabelsSupported(result.labelsSupported);
     } catch (error) {
       console.error('Error fetching plan:', error);
     } finally {
@@ -99,15 +147,18 @@ export const usePlanDay = (dietitianId: string | undefined, clientId: string | u
   const ensureDay = useCallback(async (targetDate = date): Promise<PlanDay> => {
     if (!dietitianId || !clientId) throw new Error('Oturum gerekli');
     if (targetDate === date && day) return day;
-    const { data, error } = await supabase
+    // Yeni açılan gün, ekranda görünen (devralınan) öğün adlarıyla başlar
+    const inherit = labelsSupported && targetDate === date && Object.keys(mealLabels).length > 0;
+    const { data, error }: { data: any; error: any } = await supabase
       .from('plan_days')
-      .upsert({ client_id: clientId, dietitian_id: dietitianId, plan_date: targetDate }, { onConflict: 'client_id,plan_date' })
-      .select('id, plan_date, note')
+      .upsert({ client_id: clientId, dietitian_id: dietitianId, plan_date: targetDate, ...(inherit ? { meal_labels: mealLabels } : {}) }, { onConflict: 'client_id,plan_date' })
+      .select(labelsSupported ? `${DAY_COLUMNS}, meal_labels` : DAY_COLUMNS)
       .single();
     if (error) throw error;
-    if (targetDate === date) setDay(data as PlanDay);
-    return data as PlanDay;
-  }, [dietitianId, clientId, date, day]);
+    const created = toPlanDay(data);
+    if (targetDate === date) setDay(created);
+    return created;
+  }, [dietitianId, clientId, date, day, labelsSupported, mealLabels]);
 
   const run = async (label: string, fn: () => Promise<void>) => {
     setSaving(true);
@@ -155,6 +206,17 @@ export const usePlanDay = (dietitianId: string | undefined, clientId: string | u
     if (error) throw error;
   });
 
+  // Öğün kartına özel ad verir; boş ad varsayılana döner
+  const renameMeal = (mealType: MealType, label: string) => run('Öğün adını kaydetme', async () => {
+    const d = await ensureDay();
+    const next: MealLabels = { ...mealLabels };
+    const clean = label.trim().slice(0, MAX_MEAL_LABEL_LENGTH);
+    if (clean && clean !== mealTypeLabels[mealType]) next[mealType] = clean;
+    else delete next[mealType];
+    const { error } = await supabase.from('plan_days').update({ meal_labels: next, updated_at: new Date().toISOString() }).eq('id', d.id);
+    if (error) throw error;
+  });
+
   const saveNote = (note: string) => run('Not kaydetme', async () => {
     const d = await ensureDay();
     const { error } = await supabase.from('plan_days').update({ note: note.trim() || null, updated_at: new Date().toISOString() }).eq('id', d.id);
@@ -192,6 +254,10 @@ export const usePlanDay = (dietitianId: string | undefined, clientId: string | u
       }
       if (day?.note) {
         await supabase.from('plan_days').update({ note: day.note }).eq('id', d.id);
+      }
+      if (labelsSupported) {
+        const { error } = await supabase.from('plan_days').update({ meal_labels: mealLabels }).eq('id', d.id);
+        if (error) throw error;
       }
     }
     toast({ title: 'Kopyalandı', description: `${targetDates.length} güne kopyalandı.` });
@@ -231,5 +297,5 @@ export const usePlanDay = (dietitianId: string | undefined, clientId: string | u
     if (error) throw error;
   });
 
-  return { day, items, loading, saving, optionsSupported, addItems, removeItem, removeMeal, saveNote, clearDay, copyTo, copyToNextDays, estimateMissing, updateCalories, refetch };
+  return { day, items, loading, saving, optionsSupported, mealLabels, labelsSupported, addItems, removeItem, removeMeal, renameMeal, saveNote, clearDay, copyTo, copyToNextDays, estimateMissing, updateCalories, refetch };
 };

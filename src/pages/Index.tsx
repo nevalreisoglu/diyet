@@ -21,7 +21,7 @@ import { useBodyMeasurements } from '@/hooks/useBodyMeasurements';
 import { useDailyCoach, CoachStats } from '@/hooks/useDailyCoach';
 import { DailyCoachCard } from '@/components/DailyCoachCard';
 import { computePlanAdherence } from '@/lib/planAdherence';
-import { MealType, mealTypeLabels } from '@/types/nutrition';
+import { MealType, mealLabel, mealTypeLabels } from '@/types/nutrition';
 import { Loader2 } from 'lucide-react';
 
 const mealTypes: MealType[] = ['breakfast', 'lunch', 'dinner', 'snack1', 'snack2', 'snack3'];
@@ -46,7 +46,7 @@ const Index = () => {
   } = useNutritionData(user?.id);
 
   const { getScheduleForMeal, updateSchedule, clearSchedule } = useMealSchedules(user?.id);
-  const { plannedFoods: customFoods, note: planNote, source: planSource, dayLabel: planDayLabel } = useTodayPlan(user?.id);
+  const { plannedFoods: customFoods, note: planNote, source: planSource, dayLabel: planDayLabel, mealLabels } = useTodayPlan(user?.id);
 
   const { waterIntake, targetWater } = useWaterData(user?.id);
   const { beverages } = useBeverageData(user?.id);
@@ -181,6 +181,7 @@ const Index = () => {
               <MealCard
                 key={mealType}
                 mealType={mealType}
+                label={mealLabel(mealType, mealLabels)}
                 calories={getMealCalories(mealType)}
                 foods={getMealFoods(mealType)}
                 plannedFoods={customFoods.filter((f) => f.meal_type === mealType)}
@@ -203,6 +204,7 @@ const Index = () => {
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         mealType={selectedMealType}
+        label={selectedMealType ? mealLabel(selectedMealType, mealLabels) : undefined}
         onAddFood={handleAddFood}
         userId={user?.id}
       />
