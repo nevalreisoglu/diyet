@@ -9,6 +9,7 @@ import ClientDetail from "./pages/ClientDetail";
 import { useRole } from "./hooks/useRole";
 import { Loader2 } from "lucide-react";
 import Auth from "./pages/Auth";
+import Landing from "./pages/Landing";
 import History from "./pages/History";
 import Settings from "./pages/Settings";
 import Install from "./pages/Install";
@@ -27,11 +28,17 @@ import { SubscriptionProvider } from "./contexts/SubscriptionContext";
 
 const queryClient = new QueryClient();
 
-// Diyetisyen hesapları ana sayfa yerine danışan paneline gider
+// Telefona kurulmuş uygulamada tanıtım sayfası yerine doğrudan giriş açılır
+const isInstalledApp = () =>
+  window.matchMedia?.('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+
+// Oturum yoksa tanıtım sayfası; diyetisyen hesapları ana sayfa yerine danışan paneline gider
 function RoleHome() {
+  const { isNative } = useMobileCapacitor();
   const { user, loading } = useAuth();
   const { role, loading: roleLoading } = useRole(user?.id);
-  if (user && (loading || roleLoading || role === null)) {
+  if (!user && !loading) return isNative || isInstalledApp() ? <Navigate to="/auth" replace /> : <Landing />;
+  if (loading || roleLoading || role === null) {
     return (
       <div className="min-h-screen bg-background gradient-hero flex items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
