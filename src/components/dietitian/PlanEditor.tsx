@@ -19,6 +19,17 @@ interface Props {
   onDateChange: (date: string) => void;
 }
 
+// Diyetisyenin danışan bazında gizlediği öğün kartları bu cihazda saklanır
+const hiddenKey = (clientId: string) => `plan-hidden-meals:${clientId}`;
+const readHidden = (clientId: string): MealType[] => {
+  try {
+    const raw = JSON.parse(localStorage.getItem(hiddenKey(clientId)) ?? '[]');
+    return Array.isArray(raw) ? mealTypes.filter((m) => raw.includes(m)) : [];
+  } catch {
+    return [];
+  }
+};
+
 const splitEntries = (value: string) =>
   value.split(/[,;\n]+/).map((s) => s.trim()).filter(Boolean);
 
@@ -31,6 +42,7 @@ export const PlanEditor = ({ dietitianId, clientId, date, onDateChange }: Props)
   const [openOptions, setOpenOptions] = useState<Partial<Record<MealType, number>>>({});
   const [copyDate, setCopyDate] = useState(addDays(date, 1));
   const [editingCal, setEditingCal] = useState<{ id: string; value: string } | null>(null);
+  const [hidden, setHidden] = useState<MealType[]>(() => readHidden(clientId));
   const listId = useId();
   const suggestions = usePlanSuggestions(clientId, plan.items.length);
 
@@ -42,6 +54,33 @@ export const PlanEditor = ({ dietitianId, clientId, date, onDateChange }: Props)
     setOpenOptions({});
     setDrafts({});
   }, [date, clientId]);
+
+  useEffect(() => {
+    setHidden(readHidden(clientId));
+  }, [clientId]);
+
+  const updateHidden = (next: MealType[]) => {
+    setHidden(next);
+    try {
+      localStorage.setItem(hiddenKey(clientId), JSON.stringify(next));
+    } catch {
+      // Depolama kapalıysa seçim yalnızca bu oturumda geçerli olur
+    }
+  };
+
+  const hideMeal = async (mealType: MealType) => {
+    const count = plan.items.filter((i) => i.meal_type === mealType).length;
+    if (count > 0) {
+      if (!window.confirm(`${mealTypeLabels[mealType]} öğünündeki ${count} satır bu günden silinsin mi?`)) return;
+      await plan.removeMeal(mealType);
+    }
+    setOpenOptions((o) => ({ ...o, [mealType]: undefined }));
+    updateHidden([...hidden.filter((m) => m !== mealType), mealType]);
+  };
+
+  // Yiyecek girilmiş öğünler gizlenmiş olsa da gösterilir
+  const visibleMeals = mealTypes.filter((m) => !hidden.includes(m) || plan.items.some((i) => i.meal_type === m));
+  const addableMeals = mealTypes.filter((m) => !visibleMeals.includes(m));
 
   const addDraft = async (mealType: MealType, group: number) => {
     const key = `${mealType}:${group}`;
@@ -94,8 +133,12 @@ export const PlanEditor = ({ dietitianId, clientId, date, onDateChange }: Props)
       {plan.loading ? (
         <div className="flex justify-center py-8"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
       ) : (
+        <div className="space-y-3">
+        {visibleMeals.length === 0 && (
+          <p className="text-sm text-muted-foreground text-center py-4">Henüz öğün yok. Aşağıdan öğün ekleyin.</p>
+        )}
         <div className="grid gap-3 sm:grid-cols-2">
-          {mealTypes.map((mealType) => {
+          {visibleMeals.map((mealType) => {
             const items = plan.items.filter((i) => i.meal_type === mealType);
             const options: { group: number; items: PlanItem[] }[] = splitOptions(items);
             if (options.length === 0) options.push({ group: 1, items: [] });
@@ -109,7 +152,12 @@ export const PlanEditor = ({ dietitianId, clientId, date, onDateChange }: Props)
                 <CardHeader className="py-3">
                   <CardTitle className="text-sm flex items-center justify-between">
                     <span>{mealTypeIcons[mealType]} {mealTypeLabels[mealType]}</span>
-                    <span className="text-xs font-normal text-muted-foreground">{range.max > 0 ? `${formatRange(range)} kcal` : ''}</span>
+                    <span className="flex items-center gap-1.5 text-xs font-normal text-muted-foreground">
+                      {range.max > 0 ? `${formatRange(range)} kcal` : ''}
+                      <button type="button" onClick={() => hideMeal(mealType)} disabled={plan.saving} className="p-1 rounded hover:text-destructive hover:bg-destructive/10" aria-label={`${mealTypeLabels[mealType]} öğününü kaldır`} title="Öğünü kaldır">
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </span>
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-1.5 pt-0">
@@ -200,6 +248,17 @@ export const PlanEditor = ({ dietitianId, clientId, date, onDateChange }: Props)
               </Card>
             );
           })}
+        </div>
+        {addableMeals.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-border p-2.5">
+            <span className="text-xs font-medium text-muted-foreground">Öğün ekle:</span>
+            {addableMeals.map((m) => (
+              <Button key={m} type="button" variant="outline" size="sm" className="h-7 gap-1 text-xs" onClick={() => updateHidden(hidden.filter((h) => h !== m))}>
+                <Plus className="h-3.5 w-3.5" /> {mealTypeIcons[m]} {mealTypeLabels[m]}
+              </Button>
+            ))}
+          </div>
+        )}
         </div>
       )}
 
