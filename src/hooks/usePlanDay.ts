@@ -148,6 +148,13 @@ export const usePlanDay = (dietitianId: string | undefined, clientId: string | u
     if (error) throw error;
   });
 
+  // Bir öğünün bu güne ait tüm satırlarını (alternatifler dahil) siler
+  const removeMeal = (mealType: MealType) => run('Öğünü kaldırma', async () => {
+    if (!day) return;
+    const { error } = await supabase.from('plan_items').delete().eq('plan_day_id', day.id).eq('meal_type', mealType);
+    if (error) throw error;
+  });
+
   const saveNote = (note: string) => run('Not kaydetme', async () => {
     const d = await ensureDay();
     const { error } = await supabase.from('plan_days').update({ note: note.trim() || null, updated_at: new Date().toISOString() }).eq('id', d.id);
@@ -224,5 +231,5 @@ export const usePlanDay = (dietitianId: string | undefined, clientId: string | u
     if (error) throw error;
   });
 
-  return { day, items, loading, saving, optionsSupported, addItems, removeItem, saveNote, clearDay, copyTo, copyToNextDays, estimateMissing, updateCalories, refetch };
+  return { day, items, loading, saving, optionsSupported, addItems, removeItem, removeMeal, saveNote, clearDay, copyTo, copyToNextDays, estimateMissing, updateCalories, refetch };
 };
