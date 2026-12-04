@@ -8,12 +8,13 @@ import { Leaf, Mail, Lock, User } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
 const Auth = () => {
-  const [isLogin, setIsLogin] = useState(true);
+  // Tanıtım sayfasındaki düğmeler kayıt formunu (ve diyetisyen seçimini) hazır açar
+  const [isLogin, setIsLogin] = useState(() => new URLSearchParams(window.location.search).get('mode') !== 'signup');
   const [isForgotPassword, setIsForgotPassword] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
-  const [role, setRole] = useState<'client' | 'dietitian'>('client');
+  const [role, setRole] = useState<'client' | 'dietitian'>(() => (new URLSearchParams(window.location.search).get('role') === 'dietitian' ? 'dietitian' : 'client'));
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
   const { toast } = useToast();
