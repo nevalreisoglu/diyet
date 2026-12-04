@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Loader2, Plus, X, CopyPlus, Trash2, StickyNote, Calculator, Split, Pencil } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -19,7 +19,7 @@ interface Props {
   onDateChange: (date: string) => void;
 }
 
-// Diyetisyenin danışan bazında gizlediği öğün kartları bu cihazda saklanır
+// Eski sürümde kaldırılan kartlar yalnızca bu cihazda saklanıyordu; kayıtlı gün ayarı yoksa buradan aktarılır
 const hiddenKey = (clientId: string) => `plan-hidden-meals:${clientId}`;
 const readHidden = (clientId: string): MealType[] => {
   try {
@@ -43,7 +43,7 @@ export const PlanEditor = ({ dietitianId, clientId, date, onDateChange }: Props)
   const [copyDate, setCopyDate] = useState(addDays(date, 1));
   const [editingCal, setEditingCal] = useState<{ id: string; value: string } | null>(null);
   const [editingName, setEditingName] = useState<{ mealType: MealType; value: string } | null>(null);
-  const [hidden, setHidden] = useState<MealType[]>(() => readHidden(clientId));
+  const [localHidden, setLocalHidden] = useState<MealType[]>(() => readHidden(clientId));
   const listId = useId();
   const suggestions = usePlanSuggestions(clientId, plan.items.length);
 
@@ -58,16 +58,26 @@ export const PlanEditor = ({ dietitianId, clientId, date, onDateChange }: Props)
   }, [date, clientId]);
 
   useEffect(() => {
-    setHidden(readHidden(clientId));
+    setLocalHidden(readHidden(clientId));
   }, [clientId]);
 
-  const updateHidden = (next: MealType[]) => {
-    setHidden(next);
-    try {
-      localStorage.setItem(hiddenKey(clientId), JSON.stringify(next));
-    } catch {
-      // Depolama kapalıysa seçim yalnızca bu oturumda geçerli olur
-    }
+  const migratedDay = useRef<string | null>(null);
+  // Kaldırılan kartlar günle birlikte kaydedilir ki danışan ekranında da gizlensin
+  const hidden = plan.hiddenMeals ?? localHidden;
+  const { loading: planLoading, saving: planSaving, labelsSupported, day: planDay, hiddenMeals: savedHidden, setHiddenMeals } = plan;
+
+  useEffect(() => {
+    if (planLoading || planSaving || !labelsSupported || !planDay || savedHidden !== null || localHidden.length === 0) return;
+    // Kayıt başarısız olursa aynı gün için tekrar tekrar denenmez
+    if (migratedDay.current === planDay.id) return;
+    migratedDay.current = planDay.id;
+    setHiddenMeals(localHidden);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [planLoading, planSaving, labelsSupported, planDay?.id, savedHidden, localHidden]);
+
+  const updateHidden = async (next: MealType[]) => {
+    setLocalHidden(next);
+    if (labelsSupported) await setHiddenMeals(next);
   };
 
   const labelOf = (mealType: MealType) => mealLabel(mealType, plan.mealLabels);

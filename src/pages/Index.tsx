@@ -46,7 +46,7 @@ const Index = () => {
   } = useNutritionData(user?.id);
 
   const { getScheduleForMeal, updateSchedule, clearSchedule } = useMealSchedules(user?.id);
-  const { plannedFoods: customFoods, note: planNote, source: planSource, dayLabel: planDayLabel, mealLabels } = useTodayPlan(user?.id);
+  const { plannedFoods: customFoods, note: planNote, source: planSource, dayLabel: planDayLabel, mealLabels, hiddenMeals } = useTodayPlan(user?.id);
 
   const { waterIntake, targetWater } = useWaterData(user?.id);
   const { beverages } = useBeverageData(user?.id);
@@ -91,6 +91,11 @@ const Index = () => {
         : null,
     };
   };
+
+  // Diyetisyenin kaldırdığı öğünler gizlenir; danışanın o öğüne kaydı varsa yine de görünür
+  const visibleMealTypes = mealTypes.filter(
+    (m) => !hiddenMeals.includes(m) || getMealFoods(m).length > 0 || customFoods.some((f) => f.meal_type === m),
+  );
 
   useEffect(() => {
     if (!authLoading && !user) {
@@ -177,7 +182,7 @@ const Index = () => {
             </div>
           )}
           <div className="grid gap-4 grid-cols-1 sm:grid-cols-2">
-            {mealTypes.map((mealType, index) => (
+            {visibleMealTypes.map((mealType, index) => (
               <MealCard
                 key={mealType}
                 mealType={mealType}
