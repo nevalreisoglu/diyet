@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Plus, X, ChevronDown, ChevronUp, ListPlus } from 'lucide-react';
-import { MealType, mealTypeLabels, mealTypeIcons, FoodItem } from '@/types/nutrition';
+import { MealType, mealTypeIcons, FoodItem } from '@/types/nutrition';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { MealTimeEditor } from '@/components/MealTimeEditor';
@@ -9,6 +9,8 @@ import { splitOptions } from '@/lib/planOptions';
 
 interface MealCardProps {
   mealType: MealType;
+  /** Diyetisyenin verdiği öğün adı ya da varsayılan ad */
+  label: string;
   calories: number;
   foods: FoodItem[];
   plannedFoods?: CustomFood[];
@@ -44,6 +46,7 @@ const normalize = (s: string) => s.trim().toLocaleLowerCase('tr-TR');
 
 export const MealCard = ({
   mealType,
+  label,
   calories,
   foods,
   plannedFoods = [],
@@ -102,7 +105,7 @@ export const MealCard = ({
           </div>
           <div>
             <h3 className="font-semibold text-foreground">
-              {mealTypeLabels[mealType]}
+              {label}
             </h3>
             <div className="flex items-center gap-2">
               <p className="text-sm text-muted-foreground">{calories} kcal</p>

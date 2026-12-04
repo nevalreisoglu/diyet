@@ -32,6 +32,13 @@ export const mealTypeLabels: Record<MealType, string> = {
   snack3: 'Ara Öğün 3',
 };
 
+// Diyetisyenin öğün kartlarına verdiği özel adlar
+export type MealLabels = Partial<Record<MealType, string>>;
+export const MAX_MEAL_LABEL_LENGTH = 30;
+
+export const mealLabel = (mealType: MealType, labels?: MealLabels | null) =>
+  labels?.[mealType]?.trim() || mealTypeLabels[mealType];
+
 export const mealTypeIcons: Record<MealType, string> = {
   breakfast: '🌅',
   lunch: '☀️',

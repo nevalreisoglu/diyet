@@ -18,6 +18,8 @@ interface AddFoodDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   mealType: MealType | null;
+  /** Diyetisyenin verdiği öğün adı; yoksa varsayılan ad kullanılır */
+  label?: string;
   onAddFood: (mealType: MealType, food: NewFood) => void;
   userId?: string;
 }
@@ -42,6 +44,7 @@ export const AddFoodDialog = ({
   open,
   onOpenChange,
   mealType,
+  label,
   onAddFood,
   userId,
 }: AddFoodDialogProps) => {
@@ -155,7 +158,7 @@ export const AddFoodDialog = ({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-foreground">
             <span className="text-2xl">{mealTypeIcons[mealType]}</span>
-            {mealTypeLabels[mealType]}
+            {label ?? mealTypeLabels[mealType]}
           </DialogTitle>
         </DialogHeader>
 
