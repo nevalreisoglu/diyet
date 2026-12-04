@@ -8,9 +8,11 @@ import { Button } from '@/components/ui/button';
 
 interface Props {
   profile: MetabolicProfile | null;
+  /** Diyetisyen danışanın profiline bakıyorsa ayarlara yönlendirme gösterilmez */
+  readOnly?: boolean;
 }
 
-export const MetabolicProfileCard = ({ profile }: Props) => {
+export const MetabolicProfileCard = ({ profile, readOnly = false }: Props) => {
   const navigate = useNavigate();
 
   if (!profile) return null;
@@ -26,14 +28,18 @@ export const MetabolicProfileCard = ({ profile }: Props) => {
             Profil Eksik
           </CardTitle>
           <CardDescription>
-            Metabolik hesaplamalar için yaş, cinsiyet, boy ve kilo bilgileriniz gerekli.
+            {readOnly
+              ? 'Metabolik hesaplamalar için danışanın Ayarlar sayfasından yaş, cinsiyet, boy ve kilo bilgilerini girmesi gerekli.'
+              : 'Metabolik hesaplamalar için yaş, cinsiyet, boy ve kilo bilgileriniz gerekli.'}
           </CardDescription>
         </CardHeader>
-        <CardContent>
-          <Button onClick={() => navigate('/settings')} className="w-full">
-            Ayarları Güncelle
-          </Button>
-        </CardContent>
+        {!readOnly && (
+          <CardContent>
+            <Button onClick={() => navigate('/settings')} className="w-full">
+              Ayarları Güncelle
+            </Button>
+          </CardContent>
+        )}
       </Card>
     );
   }

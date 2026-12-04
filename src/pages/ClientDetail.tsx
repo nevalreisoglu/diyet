@@ -10,6 +10,7 @@ import { ArrowLeft, Loader2 } from 'lucide-react';
 import { PlanEditor } from '@/components/dietitian/PlanEditor';
 import { ClientTracking } from '@/components/dietitian/ClientTracking';
 import { ClientMeasurements } from '@/components/dietitian/ClientMeasurements';
+import { ClientMetabolic } from '@/components/dietitian/ClientMetabolic';
 import { todayStr } from '@/lib/dates';
 
 interface ClientProfile {
@@ -84,10 +85,11 @@ const ClientDetail = () => {
         </div>
 
         <Tabs defaultValue="plan" className="space-y-4">
-          <TabsList className="grid w-full grid-cols-3">
+          <TabsList className="grid w-full grid-cols-4">
             <TabsTrigger value="plan">Plan</TabsTrigger>
             <TabsTrigger value="tracking">Takip</TabsTrigger>
             <TabsTrigger value="measurements">Ölçümler</TabsTrigger>
+            <TabsTrigger value="metabolic">Metabolik</TabsTrigger>
           </TabsList>
           <TabsContent value="plan">
             <PlanEditor dietitianId={user.id} clientId={clientId} date={planDate} onDateChange={setPlanDate} />
@@ -97,6 +99,9 @@ const ClientDetail = () => {
           </TabsContent>
           <TabsContent value="measurements">
             <ClientMeasurements clientId={clientId} />
+          </TabsContent>
+          <TabsContent value="metabolic">
+            <ClientMetabolic clientId={clientId} />
           </TabsContent>
         </Tabs>
       </main>
