@@ -35,8 +35,13 @@ export interface NewPlanItem {
   option_group?: number;
 }
 
-// 1. set varsayılandır; sütunu yalnızca gerektiğinde gönder ki eski şemada da ekleme çalışsın
-const optionField = (group: number | undefined) => (group && group > 1 ? { option_group: group } : {});
+// 1. set varsayılandır; sütunu yalnızca gerektiğinde gönder ki eski şemada da ekleme çalışsın.
+// Toplu eklemede sütun ya tüm satırlarda olmalı ya hiçbirinde: karışık gönderilirse eksik
+// satırlara NULL yazılır ve NOT NULL kısıtı isteği 400 ile reddeder.
+const optionFields = (groups: (number | null | undefined)[]) => {
+  const needed = groups.some((g) => !!g && g > 1);
+  return (group: number | null | undefined) => (needed ? { option_group: group && group > 1 ? group : 1 } : {});
+};
 
 const isMissingColumn = (error: { code?: string; message?: string } | null, column: string) =>
   !!error && (error.code === '42703' || error.code === 'PGRST204' || new RegExp(column).test(error.message ?? ''));
@@ -193,6 +198,7 @@ export const usePlanDay = (dietitianId: string | undefined, clientId: string | u
     if (newItems.length === 0) return;
     const d = await ensureDay();
     const base = items.length;
+    const optionField = optionFields(newItems.map((it) => it.option_group));
     const { error } = await supabase.from('plan_items').insert(
       newItems.map((it, i) => ({
         plan_day_id: d.id,
@@ -257,8 +263,10 @@ export const usePlanDay = (dietitianId: string | undefined, clientId: string | u
     for (const target of targetDates) {
       if (target === date) continue;
       const d = await ensureDay(target);
-      await supabase.from('plan_items').delete().eq('plan_day_id', d.id);
+      const { error: deleteError } = await supabase.from('plan_items').delete().eq('plan_day_id', d.id);
+      if (deleteError) throw deleteError;
       if (items.length > 0) {
+        const optionField = optionFields(items.map((it) => it.option_group));
         const { error } = await supabase.from('plan_items').insert(
           items.map((it, i) => ({
             plan_day_id: d.id,
