@@ -52,7 +52,8 @@ export const fetchBodyMeasurements = async (userId: string, limit = 50): Promise
   return (data || []).map(toMeasurement);
 };
 
-export const useBodyMeasurements = (userId: string | undefined, onChanged?: () => void) => {
+// asClient: true ise userId bir danışandır ve ölçüm diyetisyen tarafından onun adına yüklenir
+export const useBodyMeasurements = (userId: string | undefined, onChanged?: () => void, asClient = false) => {
   const [measurements, setMeasurements] = useState<BodyMeasurement[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
@@ -78,7 +79,9 @@ export const useBodyMeasurements = (userId: string | undefined, onChanged?: () =
     setUploading(true);
     try {
       const payload = await prepareFilePayload(file);
-      const { data, error } = await supabase.functions.invoke('parse-measurements', { body: payload });
+      const { data, error } = await supabase.functions.invoke('parse-measurements', {
+        body: asClient ? { ...payload, clientId: userId } : payload,
+      });
       if (error) throw new Error(data?.error || error.message);
       if (!data?.success) throw new Error(data?.error || 'Dosya işlenemedi');
 
@@ -104,7 +107,7 @@ export const useBodyMeasurements = (userId: string | undefined, onChanged?: () =
     } finally {
       setUploading(false);
     }
-  }, [userId, toast, refetch, onChanged]);
+  }, [userId, asClient, toast, refetch, onChanged]);
 
   const deleteMeasurement = useCallback(async (id: string) => {
     try {

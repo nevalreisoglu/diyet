@@ -45,9 +45,21 @@ serve(async (req) => {
       console.error('Authentication failed:', authError?.message);
       return json({ error: 'Unauthorized' }, 401);
     }
-    const userId = authData.user.id;
+    const callerId = authData.user.id;
 
-    const { fileBase64, mimeType, text } = await req.json();
+    const { fileBase64, mimeType, text, clientId } = await req.json();
+
+    // Diyetisyen, aktif danışanı adına ölçüm yükleyebilir
+    let userId = callerId;
+    if (typeof clientId === 'string' && clientId && clientId !== callerId) {
+      const { data: allowed, error: relError } = await supabaseClient.rpc('is_dietitian_of', { p_client: clientId });
+      if (relError || allowed !== true) {
+        console.error('Dietitian check failed:', relError?.message);
+        return json({ error: 'Bu danışan için yetkiniz yok' }, 403);
+      }
+      userId = clientId;
+    }
+    const source = userId === callerId ? 'upload' : 'dietitian';
     const hasFile = typeof fileBase64 === 'string' && fileBase64.length > 0 && typeof mimeType === 'string';
     const hasText = typeof text === 'string' && text.trim().length > 0;
     if (!hasFile && !hasText) {
@@ -153,7 +165,7 @@ Kurallar:
     const row = {
       user_id: userId,
       measured_at: measuredAt,
-      source: 'upload',
+      source,
       weight_kg: values.weightKg,
       body_fat_pct: values.bodyFatPct,
       muscle_mass_kg: values.muscleMassKg,

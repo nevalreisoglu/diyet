@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Loader2, Plus } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { FileUp, Loader2, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
-import { fetchBodyMeasurements, BodyMeasurement } from '@/hooks/useBodyMeasurements';
+import { useBodyMeasurements } from '@/hooks/useBodyMeasurements';
+import { UPLOAD_ACCEPT } from '@/lib/filePayload';
 import { MeasurementHistory } from '@/components/metabolic/MeasurementHistory';
 import { todayStr } from '@/lib/dates';
 
@@ -24,27 +25,19 @@ const fields: { key: string; label: string; unit: string }[] = [
 ];
 
 export const ClientMeasurements = ({ clientId }: Props) => {
-  const [measurements, setMeasurements] = useState<BodyMeasurement[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { measurements, loading, uploading, uploadFile, refetch } = useBodyMeasurements(clientId, undefined, true);
+  const inputRef = useRef<HTMLInputElement>(null);
   const [saving, setSaving] = useState(false);
   const [open, setOpen] = useState(false);
   const [date, setDate] = useState(todayStr());
   const [values, setValues] = useState<Record<string, string>>({});
   const { toast } = useToast();
 
-  const refetch = useCallback(async () => {
-    try {
-      setMeasurements(await fetchBodyMeasurements(clientId));
-    } catch (e) {
-      console.error('Client measurements error:', e);
-    } finally {
-      setLoading(false);
-    }
-  }, [clientId]);
-
-  useEffect(() => {
-    refetch();
-  }, [refetch]);
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (file) await uploadFile(file);
+  };
 
   const save = async () => {
     const row: Record<string, unknown> = { user_id: clientId, measured_at: date, source: 'dietitian' };
@@ -80,12 +73,22 @@ export const ClientMeasurements = ({ clientId }: Props) => {
     <div className="space-y-4">
       <Card>
         <CardHeader className="py-3">
-          <CardTitle className="text-sm flex items-center justify-between">
+          <CardTitle className="text-sm flex flex-wrap items-center justify-between gap-2">
             Ölçüm gir
-            {!open && (
-              <Button size="sm" variant="outline" onClick={() => setOpen(true)} className="gap-1.5"><Plus className="h-4 w-4" /> Yeni ölçüm</Button>
-            )}
+            <div className="flex flex-wrap gap-2">
+              <input ref={inputRef} type="file" accept={UPLOAD_ACCEPT} className="hidden" onChange={handleFileChange} />
+              <Button size="sm" variant="outline" onClick={() => inputRef.current?.click()} disabled={uploading} className="gap-1.5">
+                {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileUp className="h-4 w-4" />}
+                {uploading ? 'İşleniyor...' : 'Foto / dosya yükle'}
+              </Button>
+              {!open && (
+                <Button size="sm" variant="outline" onClick={() => setOpen(true)} className="gap-1.5"><Plus className="h-4 w-4" /> Yeni ölçüm</Button>
+              )}
+            </div>
           </CardTitle>
+          <p className="text-xs text-muted-foreground font-normal">
+            InBody/Tanita çıktısının fotoğrafını veya PDF'ini yükleyin; değerler otomatik okunup danışana kaydedilir.
+          </p>
         </CardHeader>
         {open && (
           <CardContent className="pt-0 space-y-3">
