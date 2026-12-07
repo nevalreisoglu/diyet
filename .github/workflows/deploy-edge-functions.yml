@@ -9,6 +9,10 @@ on:
       - '.github/workflows/deploy-edge-functions.yml'
   workflow_dispatch:
 
+# Canlı sitenin kullandığı Supabase projesi (supabase/config.toml ile aynı)
+env:
+  PROJECT_REF: uhtonmoeklwrgukdavie
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
@@ -19,17 +23,28 @@ jobs:
         with:
           version: latest
 
+      - name: Check token can see the project
+        run: |
+          if supabase projects list | grep -q "$PROJECT_REF"; then
+            echo "OK: access token can see project $PROJECT_REF"
+          else
+            echo "::error::SUPABASE_ACCESS_TOKEN belongs to an account that cannot see project $PROJECT_REF"
+            exit 1
+          fi
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+
       - name: Deploy edge functions
         run: |
-          supabase functions deploy forecast-weight --project-ref ${{ secrets.SUPABASE_PROJECT_ID }} --yes
-          supabase functions deploy metabolic-twin --project-ref ${{ secrets.SUPABASE_PROJECT_ID }} --yes
-          supabase functions deploy recognize-meal --project-ref ${{ secrets.SUPABASE_PROJECT_ID }} --yes
-          supabase functions deploy lookup-calories --project-ref ${{ secrets.SUPABASE_PROJECT_ID }} --yes
-          supabase functions deploy parse-measurements --project-ref ${{ secrets.SUPABASE_PROJECT_ID }} --yes
-          supabase functions deploy daily-coach --project-ref ${{ secrets.SUPABASE_PROJECT_ID }} --yes
-          supabase functions deploy plan-assist --project-ref ${{ secrets.SUPABASE_PROJECT_ID }} --yes
-          supabase functions deploy create-checkout --project-ref ${{ secrets.SUPABASE_PROJECT_ID }} --yes
-          supabase functions deploy lemon-webhook --project-ref ${{ secrets.SUPABASE_PROJECT_ID }} --yes
-          supabase functions deploy sync-subscription --project-ref ${{ secrets.SUPABASE_PROJECT_ID }} --yes
+          supabase functions deploy forecast-weight --project-ref $PROJECT_REF --yes
+          supabase functions deploy metabolic-twin --project-ref $PROJECT_REF --yes
+          supabase functions deploy recognize-meal --project-ref $PROJECT_REF --yes
+          supabase functions deploy lookup-calories --project-ref $PROJECT_REF --yes
+          supabase functions deploy parse-measurements --project-ref $PROJECT_REF --yes
+          supabase functions deploy daily-coach --project-ref $PROJECT_REF --yes
+          supabase functions deploy plan-assist --project-ref $PROJECT_REF --yes
+          supabase functions deploy create-checkout --project-ref $PROJECT_REF --yes
+          supabase functions deploy lemon-webhook --project-ref $PROJECT_REF --yes
+          supabase functions deploy sync-subscription --project-ref $PROJECT_REF --yes
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
