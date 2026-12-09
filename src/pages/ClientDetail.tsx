@@ -7,6 +7,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, Loader2 } from 'lucide-react';
+import { ClientInsights } from '@/components/dietitian/ClientInsights';
 import { PlanEditor } from '@/components/dietitian/PlanEditor';
 import { ClientTracking } from '@/components/dietitian/ClientTracking';
 import { ClientMeasurements } from '@/components/dietitian/ClientMeasurements';
@@ -84,13 +85,17 @@ const ClientDetail = () => {
           </div>
         </div>
 
-        <Tabs defaultValue="plan" className="space-y-4">
-          <TabsList className="grid w-full grid-cols-4">
+        <Tabs defaultValue="insights" className="space-y-4">
+          <TabsList className="grid w-full grid-cols-5">
+            <TabsTrigger value="insights">Tanı</TabsTrigger>
             <TabsTrigger value="plan">Plan</TabsTrigger>
             <TabsTrigger value="tracking">Takip</TabsTrigger>
             <TabsTrigger value="measurements">Ölçümler</TabsTrigger>
             <TabsTrigger value="metabolic">Metabolik</TabsTrigger>
           </TabsList>
+          <TabsContent value="insights">
+            <ClientInsights clientId={clientId} />
+          </TabsContent>
           <TabsContent value="plan">
             <PlanEditor dietitianId={user.id} clientId={clientId} date={planDate} onDateChange={setPlanDate} />
           </TabsContent>
