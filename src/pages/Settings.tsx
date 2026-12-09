@@ -16,6 +16,8 @@ import { UpgradeDialog } from '@/components/UpgradeDialog';
 import { DietListEditor } from '@/components/DietListEditor';
 import { MeasurementUploader } from '@/components/MeasurementUploader';
 import { ReminderSettings } from '@/components/ReminderSettings';
+import { PrivacyCard } from '@/components/PrivacyCard';
+import { useConsent } from '@/hooks/useConsent';
 import { MessageNotificationsCard } from '@/components/dietitian/MessageNotificationsCard';
 import { MyDietitianCard } from '@/components/MyDietitianCard';
 import { IntakeSettingsCard } from '@/components/IntakeSettingsCard';
@@ -42,7 +44,8 @@ const Settings = () => {
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const { isPremium, subscription, createCheckout, syncSubscription } = useSubscriptionContext();
-  const { isDietitian } = useRole(user?.id);
+  const { role, isDietitian } = useRole(user?.id);
+  const consent = useConsent(user?.id, role);
 
   // LemonSqueezy ödeme sonrası yönlendirme algılama
   useEffect(() => {
@@ -475,6 +478,8 @@ const Settings = () => {
             </div>
           </CardContent>
         </Card>
+
+        <PrivacyCard available={consent.available} required={consent.required} working={consent.working} dateOf={consent.dateOf} onWithdraw={consent.withdraw} />
 
         <Button 
           onClick={handleSave} 

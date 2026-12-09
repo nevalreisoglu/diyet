@@ -13,6 +13,9 @@ import Landing from "./pages/Landing";
 import History from "./pages/History";
 import Settings from "./pages/Settings";
 import Messages from "./pages/Messages";
+import Kvkk from "./pages/Kvkk";
+import { ConsentGate } from "./components/ConsentGate";
+import { useConsent } from "./hooks/useConsent";
 import { useUnreadMessages } from "./hooks/useMessages";
 import Install from "./pages/Install";
 import MetabolicTwin from "./pages/MetabolicTwin";
@@ -53,13 +56,27 @@ function RoleHome() {
 
 function AppContent() {
   useMobileCapacitor();
-  const { user } = useAuth();
-  const { isDietitian } = useRole(user?.id);
+  const { user, signOut } = useAuth();
+  const { role, isDietitian } = useRole(user?.id);
   const location = useLocation();
+  const consent = useConsent(user?.id, role);
   const unread = useUnreadMessages(user?.id);
 
   // Auth sayfasında ve 404'te bottom nav gösterme
-  const hideBottomNav = location.pathname === '/auth' || location.pathname === '/install' || location.pathname === '/reset-password';
+  const hideBottomNav = location.pathname === '/auth' || location.pathname === '/install' || location.pathname === '/reset-password' || location.pathname === '/kvkk';
+
+  // KVKK: onay verilmeden uygulama kullanılamaz. Metin sayfası ve giriş ekranları açık kalır.
+  const consentExempt = ['/kvkk', '/auth', '/reset-password'].includes(location.pathname);
+  if (user && !consentExempt && consent.status === 'loading') {
+    return (
+      <div className="min-h-screen bg-background gradient-hero flex items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+  if (user && !consentExempt && consent.status === 'needed') {
+    return <ConsentGate required={consent.required} working={consent.working} onAccept={consent.accept} onSignOut={signOut} />;
+  }
 
   return (
     <>
@@ -74,6 +91,7 @@ function AppContent() {
         <Route path="/history" element={<History />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/messages" element={<Messages />} />
+        <Route path="/kvkk" element={<Kvkk />} />
         <Route path="/install" element={<Install />} />
         <Route path="/metabolic-twin" element={<MetabolicTwin />} />
         <Route path="/guide" element={<UserManual />} />

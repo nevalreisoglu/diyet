@@ -699,6 +699,33 @@ export type Database = {
         }
         Relationships: []
       }
+      user_consents: {
+        Row: {
+          id: string
+          user_id: string
+          kind: string
+          version: string
+          accepted_at: string
+          withdrawn_at: string | null
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          kind: string
+          version: string
+          accepted_at?: string
+          withdrawn_at?: string | null
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          kind?: string
+          version?: string
+          accepted_at?: string
+          withdrawn_at?: string | null
+        }
+        Relationships: []
+      }
       water_intake: {
         Row: {
           amount_ml: number
@@ -762,6 +789,7 @@ export type Database = {
       link_dietitian: { Args: { p_code: string }; Returns: Json }
       is_dietitian_of: { Args: { p_client: string }; Returns: boolean }
       mark_messages_read: { Args: { p_other: string }; Returns: number }
+      withdraw_explicit_consent: { Args: Record<string, never>; Returns: number }
       save_push_subscription: { Args: { p_endpoint: string; p_keys: Json }; Returns: undefined }
       dietitian_client_overview: {
         Args: { p_today?: string }
