@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { ChevronDown, Loader2, RefreshCw } from 'lucide-react';
+import { ChevronDown, Loader2, RefreshCw, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { useClientBrief } from '@/hooks/useClientBrief';
 import { useClientInsights } from '@/hooks/useClientInsights';
 import { Insight, InsightSeverity, INSIGHT_WINDOW_DAYS } from '@/lib/clientInsights';
-import { formatDateLong } from '@/lib/dates';
+import { formatDateLong, todayStr } from '@/lib/dates';
 
 interface Props {
   clientId: string;
@@ -53,6 +54,44 @@ const InsightCard = ({ insight }: { insight: Insight }) => {
   );
 };
 
+// Görüşme öncesi özet: örüntü cümleleri ve son ölçümlerden yapay zekâyla yazılır, günde en fazla bir kez
+const BriefCard = ({ clientId, insights }: { clientId: string; insights: Insight[] }) => {
+  const { brief, loading, generating, generate } = useClientBrief(clientId);
+  if (loading) return null;
+  const isToday = brief?.brief_date === todayStr();
+  return (
+    <Card className="border-primary/30">
+      <CardContent className="pt-4 space-y-3">
+        {brief && (
+          <div className="space-y-2">
+            <p className="text-xs text-muted-foreground flex items-center gap-1">
+              <Sparkles className="h-3.5 w-3.5" /> Görüşme özeti · <span className="capitalize">{formatDateLong(brief.brief_date)}</span>
+            </p>
+            <p className="text-sm text-foreground">{brief.brief}</p>
+            {brief.questions.length > 0 && (
+              <div className="space-y-1">
+                <p className="text-[11px] font-medium text-muted-foreground">Sorabileceğiniz sorular</p>
+                <ul className="list-disc pl-5 space-y-1">
+                  {brief.questions.map((q) => <li key={q} className="text-sm text-foreground">{q}</li>)}
+                </ul>
+              </div>
+            )}
+          </div>
+        )}
+        {!isToday && (
+          <div className="space-y-1.5">
+            <Button size="sm" onClick={() => generate(insights)} disabled={generating} className="gap-2">
+              {generating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+              {brief ? 'Bugünün özetini hazırla' : 'Görüşme özeti hazırla'}
+            </Button>
+            <p className="text-[11px] text-muted-foreground">Aşağıdaki örüntülerden ve son ölçümlerden yazılır; günde bir kez üretilir. Yalnızca siz görürsünüz.</p>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+};
+
 export const ClientInsights = ({ clientId }: Props) => {
   const { result, loading, error, refetch } = useClientInsights(clientId);
 
@@ -86,6 +125,7 @@ export const ClientInsights = ({ clientId }: Props) => {
 
   return (
     <div className="space-y-3">
+      <BriefCard clientId={clientId} insights={result.insights} />
       <p className="text-xs text-muted-foreground">
         Son {INSIGHT_WINDOW_DAYS} günün kayıtlarından çıkarıldı. Karta dokununca dayanak günler açılır. Saatler yeme saati değil, kayıt saatidir.
       </p>

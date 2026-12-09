@@ -209,6 +209,39 @@ export type Database = {
         }
         Relationships: []
       }
+      client_briefs: {
+        Row: {
+          brief: string
+          brief_date: string
+          client_id: string
+          created_at: string
+          dietitian_id: string
+          id: string
+          inputs: Json | null
+          questions: Json
+        }
+        Insert: {
+          brief: string
+          brief_date?: string
+          client_id: string
+          created_at?: string
+          dietitian_id: string
+          id?: string
+          inputs?: Json | null
+          questions?: Json
+        }
+        Update: {
+          brief?: string
+          brief_date?: string
+          client_id?: string
+          created_at?: string
+          dietitian_id?: string
+          id?: string
+          inputs?: Json | null
+          questions?: Json
+        }
+        Relationships: []
+      }
       custom_foods: {
         Row: {
           calories: number
@@ -480,6 +513,28 @@ export type Database = {
       create_dietitian_invite: { Args: Record<string, never>; Returns: string }
       link_dietitian: { Args: { p_code: string }; Returns: Json }
       is_dietitian_of: { Args: { p_client: string }; Returns: boolean }
+      dietitian_client_overview: {
+        Args: { p_today?: string }
+        Returns: {
+          link_id: string
+          client_id: string
+          display_name: string | null
+          linked_at: string
+          current_weight_kg: number | null
+          target_weight_kg: number | null
+          target_calories: number | null
+          last_log_date: string | null
+          adherence_last7: number | null
+          adherence_last7_days: number
+          adherence_prev7: number | null
+          adherence_prev7_days: number
+          latest_weight_kg: number | null
+          latest_weight_date: string | null
+          previous_weight_kg: number | null
+          previous_weight_date: string | null
+          has_plan_tomorrow: boolean
+        }[]
+      }
     }
     Enums: {
       [_ in never]: never
