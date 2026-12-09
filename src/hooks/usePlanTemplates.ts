@@ -1,3 +1,4 @@
+import { notifyClient } from '@/lib/pushClient';
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
@@ -160,6 +161,8 @@ export const usePlanTemplates = (dietitianId: string | undefined) => {
     );
     if (insertError) throw insertError;
     toast({ title: 'Şablon uygulandı', description: `${days.length} güne plan yazıldı.` });
+    // Çok günlü yazım için tek bildirim
+    notifyClient(clientId, 'plan', days.map((d) => d.date));
     return true;
   });
 

@@ -44,6 +44,7 @@ jobs:
           supabase functions deploy daily-coach --project-ref $PROJECT_REF --yes
           supabase functions deploy plan-assist --project-ref $PROJECT_REF --yes
           supabase functions deploy client-brief --project-ref $PROJECT_REF --yes
+          supabase functions deploy send-push --project-ref $PROJECT_REF --yes
           supabase functions deploy create-checkout --project-ref $PROJECT_REF --yes
           supabase functions deploy lemon-webhook --project-ref $PROJECT_REF --yes
           supabase functions deploy sync-subscription --project-ref $PROJECT_REF --yes

@@ -1,3 +1,4 @@
+import { ClientPushKind, notifyClient } from '@/lib/pushClient';
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
@@ -181,10 +182,12 @@ export const usePlanDay = (dietitianId: string | undefined, clientId: string | u
     return created;
   }, [dietitianId, clientId, date, day, labelsSupported, mealLabels, hiddenMeals]);
 
-  const run = async (label: string, fn: () => Promise<void>) => {
+  // notify verilirse ve işlem false dönmediyse danışana (seyreltilmiş) bildirim gider
+  const run = async (label: string, fn: () => Promise<void | false>, notify?: { kind: ClientPushKind; dates: string | string[] }) => {
     setSaving(true);
     try {
-      await fn();
+      const result = await fn();
+      if (notify && result !== false) notifyClient(clientId, notify.kind, notify.dates);
       await refetch();
     } catch (error) {
       console.error(`${label} failed:`, error);
@@ -195,7 +198,7 @@ export const usePlanDay = (dietitianId: string | undefined, clientId: string | u
   };
 
   const addItems = (newItems: NewPlanItem[]) => run('Ekleme', async () => {
-    if (newItems.length === 0) return;
+    if (newItems.length === 0) return false;
     const d = await ensureDay();
     const base = items.length;
     const optionField = optionFields(newItems.map((it) => it.option_group));
@@ -214,19 +217,19 @@ export const usePlanDay = (dietitianId: string | undefined, clientId: string | u
       }))
     );
     if (error) throw error;
-  });
+  }, { kind: 'plan', dates: date });
 
   const removeItem = (id: string) => run('Silme', async () => {
     const { error } = await supabase.from('plan_items').delete().eq('id', id);
     if (error) throw error;
-  });
+  }, { kind: 'plan', dates: date });
 
   // Bir öğünün bu güne ait tüm satırlarını (alternatifler dahil) siler
   const removeMeal = (mealType: MealType) => run('Öğünü kaldırma', async () => {
-    if (!day) return;
+    if (!day) return false;
     const { error } = await supabase.from('plan_items').delete().eq('plan_day_id', day.id).eq('meal_type', mealType);
     if (error) throw error;
-  });
+  }, { kind: 'plan', dates: date });
 
   // Öğün kartına özel ad verir; boş ad varsayılana döner
   const renameMeal = (mealType: MealType, label: string) => run('Öğün adını kaydetme', async () => {
@@ -250,7 +253,9 @@ export const usePlanDay = (dietitianId: string | undefined, clientId: string | u
     const d = await ensureDay();
     const { error } = await supabase.from('plan_days').update({ note: note.trim() || null, updated_at: new Date().toISOString() }).eq('id', d.id);
     if (error) throw error;
-  });
+    // Notu silmek bildirim gerektirmez
+    if (!note.trim()) return false;
+  }, { kind: 'note', dates: date });
 
   const clearDay = () => run('Günü temizleme', async () => {
     if (!day) return;
@@ -292,7 +297,7 @@ export const usePlanDay = (dietitianId: string | undefined, clientId: string | u
       }
     }
     toast({ title: 'Kopyalandı', description: `${targetDates.length} güne kopyalandı.` });
-  });
+  }, { kind: 'plan', dates: targetDates.filter((t) => t !== date) });
 
   const copyToNextDays = (count: number) => copyTo(Array.from({ length: count }, (_, i) => addDays(date, i + 1)));
 

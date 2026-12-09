@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Bell, BellOff, BellRing, Smartphone } from 'lucide-react';
+import { Bell, BellOff, BellRing, Smartphone, Stethoscope } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -9,6 +9,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useReminderPrefs } from '@/lib/reminderPrefs';
 import { useMealSchedules } from '@/hooks/useMealSchedules';
 import { useMobileCapacitor } from '@/hooks/useMobileCapacitor';
+import { useMyDietitian } from '@/hooks/useDietitianLink';
+import { usePushSubscription } from '@/hooks/usePushSubscription';
 import {
   PermissionState,
   getNotificationPermission,
@@ -32,6 +34,8 @@ export const ReminderSettings = ({ userId }: ReminderSettingsProps) => {
   const { schedules } = useMealSchedules(userId);
   const { isNative } = useMobileCapacitor();
   const [permission, setPermission] = useState<PermissionState>('prompt');
+  const { dietitian } = useMyDietitian(userId);
+  const push = usePushSubscription(userId);
 
   useEffect(() => {
     getNotificationPermission().then(setPermission);
@@ -115,6 +119,36 @@ export const ReminderSettings = ({ userId }: ReminderSettingsProps) => {
             </div>
           )}
         </div>
+
+        {dietitian && push.support !== 'native' && (
+          <div className="space-y-2 border-t border-border pt-4">
+            <label className={`flex items-start gap-3 ${push.support === 'supported' ? 'cursor-pointer' : 'opacity-70'}`}>
+              <Checkbox
+                checked={push.enabled}
+                disabled={push.working || push.support !== 'supported'}
+                onCheckedChange={(c) => push.toggle(c === true).then(() => getNotificationPermission().then(setPermission))}
+                className="mt-0.5"
+              />
+              <div>
+                <p className="text-sm font-medium text-foreground flex items-center gap-1.5">
+                  <Stethoscope className="h-3.5 w-3.5 text-primary" />
+                  Diyetisyenimden bildirim al
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Diyetisyeniniz planınızı güncellediğinde ya da not yazdığında, uygulama kapalıyken de bu cihaza bildirim gelir.
+                </p>
+              </div>
+            </label>
+            {push.support === 'ios-needs-install' && (
+              <p className="pl-7 text-xs text-muted-foreground">
+                iPhone ve iPad'de bildirim yalnızca ana ekrana eklenmiş uygulamada çalışır: Safari'de Paylaş → "Ana Ekrana Ekle" deyin, uygulamayı oradan açıp bu anahtarı açın.
+              </p>
+            )}
+            {push.support === 'unsupported' && (
+              <p className="pl-7 text-xs text-muted-foreground">Bu tarayıcı anlık bildirimi desteklemiyor.</p>
+            )}
+          </div>
+        )}
 
         {anyEnabled && (
           <div className="rounded-xl bg-secondary/50 p-3 space-y-2 text-xs text-muted-foreground">
