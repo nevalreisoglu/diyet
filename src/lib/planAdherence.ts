@@ -5,7 +5,13 @@ import { splitOptions } from '@/lib/planOptions';
 export interface MealAdherence {
   planned: number;
   done: number;
+  /** Sayılan alternatif setin numarası (tek setli öğünde 1) */
+  option: number;
 }
+
+// Hesap yalnızca bu alanlara bakar; plan satırı ve günlük kaydı taşıyan her tip verilebilir
+export type AdherencePlanRow = Pick<CustomFood, 'name' | 'meal_type' | 'option_group'>;
+export type AdherenceLogRow = Pick<FoodItem, 'name'>;
 
 export interface PlanAdherence {
   planned: number;
@@ -20,8 +26,8 @@ const normalize = (s: string) => s.trim().toLocaleLowerCase('tr-TR');
 // Her plan satırı günlükteki en fazla bir girdiyle eşleşir (MealCard ile aynı kural).
 // Öğünde alternatif setler varsa danışanın en çok tuttuğu set sayılır; öbür setler eksik sayılmaz.
 export const computePlanAdherence = (
-  plannedFoods: CustomFood[],
-  getMealFoods: (mealType: MealType) => FoodItem[],
+  plannedFoods: AdherencePlanRow[],
+  getMealFoods: (mealType: MealType) => AdherenceLogRow[],
 ): PlanAdherence => {
   const byMeal: Partial<Record<MealType, MealAdherence>> = {};
   let planned = 0;
@@ -42,7 +48,7 @@ export const computePlanAdherence = (
           optionDone += 1;
         }
       }
-      const candidate = { planned: option.items.length, done: optionDone };
+      const candidate = { planned: option.items.length, done: optionDone, option: option.group };
       // Oranı yüksek olan; eşitse daha çok satırı tutan; o da eşitse ilk set
       const better = !best
         || candidate.done * best.planned > best.done * candidate.planned

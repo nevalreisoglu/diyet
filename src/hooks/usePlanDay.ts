@@ -43,11 +43,11 @@ const optionFields = (groups: (number | null | undefined)[]) => {
   return (group: number | null | undefined) => (needed ? { option_group: group && group > 1 ? group : 1 } : {});
 };
 
-const isMissingColumn = (error: { code?: string; message?: string } | null, column: string) =>
+export const isMissingColumn = (error: { code?: string; message?: string } | null, column: string) =>
   !!error && (error.code === '42703' || error.code === 'PGRST204' || new RegExp(column).test(error.message ?? ''));
 
 // Veritabanından gelen serbest JSON'u bilinen öğünlerle ve kısa metinlerle sınırlar
-const parseLabels = (raw: unknown): MealLabels => {
+export const parseLabels = (raw: unknown): MealLabels => {
   const labels: MealLabels = {};
   if (!raw || typeof raw !== 'object') return labels;
   for (const mealType of Object.keys(mealTypeLabels) as MealType[]) {
