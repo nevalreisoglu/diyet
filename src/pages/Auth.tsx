@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -316,6 +316,12 @@ const Auth = () => {
               >
                 {loading ? 'Yükleniyor...' : isLogin ? 'Giriş Yap' : 'Kayıt Ol'}
               </Button>
+              {!isLogin && (
+                <p className="text-center text-xs text-muted-foreground">
+                  Kişisel verilerinizin nasıl işlendiğini{' '}
+                  <Link to="/kvkk" className="underline hover:text-foreground">Aydınlatma Metni</Link>'nden okuyabilirsiniz.
+                </p>
+              )}
             </form>
           )}
 
