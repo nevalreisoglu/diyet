@@ -4,6 +4,8 @@ import { isMissingColumn, parseLabels } from '@/hooks/usePlanDay';
 import type { CustomFood } from '@/hooks/useCustomFoods';
 import { computeClientInsights, ClientInsightsResult, InsightDay, InsightLogRow, InsightPlanRow, INSIGHT_WINDOW_DAYS } from '@/lib/clientInsights';
 import { selectTodayGroup } from '@/lib/dayPlan';
+import { buildEquivalenceMap } from '@/lib/planAdherence';
+import { equivalentsFor, fetchFoodEquivalents } from '@/hooks/useFoodEquivalents';
 import { addDays, todayStr } from '@/lib/dates';
 import { MealLabels, MealType, mealTypeLabels } from '@/types/nutrition';
 
@@ -21,7 +23,7 @@ interface MealRow {
 
 const isMealType = (value: string | null): value is MealType => !!value && value in mealTypeLabels;
 
-// Son 28 günün tamamı beş sorguyla çekilir; gün başına sorgu atılmaz
+// Son 28 günün tamamı altı sorguyla çekilir; gün başına sorgu atılmaz
 export const fetchClientInsights = async (clientId: string, today = todayStr()): Promise<{ result: ClientInsightsResult; mealLabels: MealLabels }> => {
   const start = addDays(today, -INSIGHT_WINDOW_DAYS);
   const planQuery = (columns: string) => supabase
@@ -32,7 +34,7 @@ export const fetchClientInsights = async (clientId: string, today = todayStr()):
     .lte('plan_date', today)
     .order('plan_date');
 
-  const [planFull, meals, ownFoods, water, exercise] = await Promise.all([
+  const [planFull, meals, ownFoods, water, exercise, equivalentRows] = await Promise.all([
     planQuery('plan_date, meal_labels, plan_items(meal_type, name, option_group)'),
     supabase
       .from('meals')
@@ -43,6 +45,7 @@ export const fetchClientInsights = async (clientId: string, today = todayStr()):
     supabase.from('custom_foods').select('*').eq('user_id', clientId),
     supabase.from('water_intake').select('intake_date').eq('user_id', clientId).gte('intake_date', start).lte('intake_date', today),
     supabase.from('exercise_log').select('exercise_date').eq('user_id', clientId).gte('exercise_date', start).lte('exercise_date', today),
+    fetchFoodEquivalents(),
   ]);
 
   // meal_labels ya da option_group sütunu henüz eklenmemiş veritabanında da çalışsın
@@ -90,7 +93,7 @@ export const fetchClientInsights = async (clientId: string, today = todayStr()):
     days.push({ date, plan, logs: logsByDate.get(date) ?? [], hasOtherLog: otherLogDates.has(date) });
   }
 
-  return { result: computeClientInsights({ today, days, mealLabels }), mealLabels };
+  return { result: computeClientInsights({ today, days, mealLabels, equivalents: buildEquivalenceMap(equivalentsFor(equivalentRows, clientId)) }), mealLabels };
 };
 
 export const useClientInsights = (clientId: string | undefined) => {

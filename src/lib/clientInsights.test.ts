@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { computeClientInsights, Insight, InsightDay, InsightKind, InsightLogRow, InsightPlanRow } from '@/lib/clientInsights';
 import { addDays } from '@/lib/dates';
+import { buildEquivalenceMap } from '@/lib/planAdherence';
 import { MealType } from '@/types/nutrition';
 
 const TODAY = '2026-12-09';
@@ -208,6 +209,36 @@ describe('computeClientInsights', () => {
     expect(kinds).toContain('logging');
     expect(kinds).not.toContain('weekday_weekend');
     expect(result.metrics.overallPct).toBeNull();
+  });
+
+  describe('eşdeğerlik tanımlıyken', () => {
+    // Hafta sonu öğlen "ızgara tavuk" yerine lahmacun yeniyor; diyetisyen bunu eşdeğer saymış
+    const equivalents = buildEquivalenceMap([{ planned_name_normalized: 'ızgara tavuk', substitute_name_normalized: 'lahmacun' }]);
+    const days = build((date) => typicalDay(date));
+    const before = computeClientInsights({ today: TODAY, days });
+    const after = computeClientInsights({ today: TODAY, days, equivalents });
+    if (before.status !== 'ok' || after.status !== 'ok') throw new Error('örüntü bekleniyordu');
+
+    it('geçmiş günlerin uyumu değişime göre yükselir', () => {
+      expect(before.metrics.weekendPct).toBe(29);
+      expect(after.metrics.weekendPct).toBe(43);
+      expect(after.metrics.weekdayPct).toBe(before.metrics.weekdayPct);
+      expect(before.metrics.swappedRows).toBe(0);
+      expect(after.metrics.swappedRows).toBe(8);
+    });
+
+    it('değişimle uyumu ayrı raporlar', () => {
+      expect(find(before.insights, 'swaps')).toBeUndefined();
+      const insight = find(after.insights, 'swaps')!;
+      expect(insight.text).toBe('Değişimle uyum: Izgara Tavuk yerine Lahmacun (8 kez).');
+      expect(insight.evidence).toHaveLength(8);
+    });
+
+    it('değişim sayılan kayıt artık liste dışı görünmez', () => {
+      expect(find(before.insights, 'off_plan')!.text).toContain('Lahmacun');
+      expect(find(after.insights, 'off_plan')!.text).not.toContain('Lahmacun');
+      expect(find(after.insights, 'off_plan')!.text).toContain('Çikolata');
+    });
   });
 
   it('diyetisyenin verdiği öğün adlarını kullanır', () => {

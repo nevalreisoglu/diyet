@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Loader2, Droplets, Dumbbell, Flame, ListChecks, Sparkles } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Loader2, Droplets, Dumbbell, Flame, ListChecks, Repeat, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -7,12 +7,13 @@ import { supabase } from '@/integrations/supabase/client';
 import { MealType, MealLabels, mealLabel, mealTypeIcons, FoodItem } from '@/types/nutrition';
 import { fetchPlanForDate, PlanItem } from '@/hooks/usePlanDay';
 import { useHistoryData } from '@/hooks/useHistoryData';
-import { computePlanAdherence } from '@/lib/planAdherence';
+import { computePlanAdherence, matchPlanRows, normalizeFoodName } from '@/lib/planAdherence';
+import { useFoodEquivalents } from '@/hooks/useFoodEquivalents';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { addDays, formatDateLong, todayStr } from '@/lib/dates';
 import { splitOptions } from '@/lib/planOptions';
 
 const mealTypes: MealType[] = ['breakfast', 'snack1', 'lunch', 'snack2', 'dinner', 'snack3'];
-const normalize = (s: string) => s.trim().toLocaleLowerCase('tr-TR');
 
 interface DayDetail {
   foodsByMeal: Record<MealType, FoodItem[]>;
@@ -54,12 +55,14 @@ const fetchDayDetail = async (clientId: string, date: string): Promise<DayDetail
 };
 
 interface Props {
+  dietitianId: string;
   clientId: string;
   targetCalories: number;
   targetWaterMl: number;
 }
 
-export const ClientTracking = ({ clientId, targetCalories, targetWaterMl }: Props) => {
+export const ClientTracking = ({ dietitianId, clientId, targetCalories, targetWaterMl }: Props) => {
+  const equivalents = useFoodEquivalents(clientId);
   const [date, setDate] = useState(todayStr());
   const [detail, setDetail] = useState<DayDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -78,8 +81,8 @@ export const ClientTracking = ({ clientId, targetCalories, targetWaterMl }: Prop
   const adherence = useMemo(() => {
     if (!detail) return null;
     const planned = detail.plan.map((p) => ({ id: p.id, name: p.name, calories: p.calories, protein: p.protein, carbs: p.carbs, fat: p.fat, meal_type: p.meal_type, option_group: p.option_group }));
-    return computePlanAdherence(planned, (m) => detail.foodsByMeal[m]);
-  }, [detail]);
+    return computePlanAdherence(planned, (m) => detail.foodsByMeal[m], equivalents.map);
+  }, [detail, equivalents.map]);
 
   const totalCalories = detail ? mealTypes.reduce((s, m) => s + detail.foodsByMeal[m].reduce((a, f) => a + f.calories, 0), 0) : 0;
   const weekAvg = useMemo(() => {
@@ -109,7 +112,7 @@ export const ClientTracking = ({ clientId, targetCalories, targetWaterMl }: Prop
       ) : (
         <>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <Stat icon={ListChecks} label="Liste uyumu" value={adherence && adherence.planned > 0 ? `%${adherence.pct}` : '—'} sub={adherence && adherence.planned > 0 ? `${adherence.done}/${adherence.planned}` : 'plan yok'} />
+            <Stat icon={ListChecks} label="Liste uyumu" value={adherence && adherence.planned > 0 ? `%${adherence.pct}` : '—'} sub={adherence && adherence.planned > 0 ? `${adherence.done}/${adherence.planned}${adherence.swapped > 0 ? ` · ${adherence.swapped} değişimle` : ''}` : 'plan yok'} />
             <Stat icon={Flame} label="Kalori" value={`${totalCalories}`} sub={`hedef ${targetCalories}`} />
             <Stat icon={Droplets} label="Su" value={`${detail.waterMl} ml`} sub={`hedef ${targetWaterMl}`} />
             <Stat icon={Dumbbell} label="Egzersiz" value={`${detail.exerciseMin} dk`} sub={`${detail.coffee} kahve · ${detail.tea} çay`} />
@@ -129,35 +132,62 @@ export const ClientTracking = ({ clientId, targetCalories, targetWaterMl }: Prop
             {mealTypes.map((mealType) => {
               const eaten = detail.foodsByMeal[mealType];
               const planned = detail.plan.filter((p) => p.meal_type === mealType);
-              const plannedNames = planned.map((p) => normalize(p.name));
-              const eatenNames = eaten.map((f) => normalize(f.name));
               if (eaten.length === 0 && planned.length === 0) return null;
+              // Her kayıt en fazla bir plan satırına sayılır; hiçbir setle eşleşmeyenler liste dışıdır
+              const options = splitOptions(planned).map((option) => ({ group: option.group, rows: matchPlanRows(option.items, eaten, equivalents.map) }));
+              const matchedIds = new Set(options.flatMap((o) => o.rows.flatMap((r) => (r.logged ? [r.logged.id] : []))));
+              const extras = eaten.filter((f) => !matchedIds.has(f.id));
+              // "Yerine say" için adaylar: bu öğünde yenmemiş plan satırları (ad başına bir kez)
+              const pendingNames = [...new Map(
+                options.flatMap((o) => o.rows.filter((r) => !r.logged).map((r) => [normalizeFoodName(r.planned.name), r.planned.name.trim()] as const)),
+              ).values()];
               return (
                 <Card key={mealType}>
                   <CardHeader className="py-3">
                     <CardTitle className="text-sm">{mealTypeIcons[mealType]} {mealLabel(mealType, detail.mealLabels)}</CardTitle>
                   </CardHeader>
                   <CardContent className="pt-0 space-y-1">
-                    {splitOptions(planned).map((option, optionIndex, all) => (
+                    {options.map((option, optionIndex, all) => (
                       <div key={option.group} className="space-y-1">
                         {all.length > 1 && (
                           <p className="text-[11px] font-medium text-muted-foreground pt-1">{optionIndex > 0 ? 'veya · ' : ''}Seçenek {optionIndex + 1}</p>
                         )}
-                        {option.items.map((p) => {
-                          const done = eatenNames.includes(normalize(p.name));
-                          return (
-                            <div key={p.id} className={`flex items-center justify-between text-sm px-2 py-1 rounded ${done ? 'bg-green-500/10' : 'bg-secondary/40'}`}>
-                              <span className={done ? 'text-foreground' : 'text-muted-foreground'}>{done ? '✓' : '○'} {p.name}</span>
-                              <span className="text-xs text-muted-foreground">{p.calories} kcal</span>
-                            </div>
-                          );
-                        })}
+                        {option.rows.map(({ planned: p, logged, swapped }) => (
+                          <div key={p.id} className={`flex items-center justify-between gap-2 text-sm px-2 py-1 rounded ${swapped ? 'bg-sky-500/10' : logged ? 'bg-green-500/10' : 'bg-secondary/40'}`}>
+                            <span className={`min-w-0 ${logged ? 'text-foreground' : 'text-muted-foreground'}`}>
+                              {swapped ? '⇄' : logged ? '✓' : '○'} {p.name}
+                              {swapped && logged && <span className="ml-1 text-[10px] text-sky-700 dark:text-sky-400">değişimle: {logged.name}</span>}
+                            </span>
+                            <span className="text-xs text-muted-foreground shrink-0">{p.calories} kcal</span>
+                          </div>
+                        ))}
                       </div>
                     ))}
-                    {eaten.filter((f) => !plannedNames.includes(normalize(f.name))).map((f) => (
-                      <div key={f.id} className="flex items-center justify-between text-sm px-2 py-1 rounded bg-amber-500/10">
-                        <span className="text-foreground">+ {f.name} <span className="text-[10px] text-amber-700 dark:text-amber-400">liste dışı</span></span>
-                        <span className="text-xs text-muted-foreground">{f.calories} kcal</span>
+                    {extras.map((f) => (
+                      <div key={f.id} className="flex items-center justify-between gap-2 text-sm px-2 py-1 rounded bg-amber-500/10">
+                        <span className="text-foreground min-w-0">+ {f.name} <span className="text-[10px] text-amber-700 dark:text-amber-400">liste dışı</span></span>
+                        <span className="flex items-center gap-1 shrink-0">
+                          {pendingNames.length > 0 && (
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button variant="ghost" size="sm" className="h-6 px-1.5 gap-1 text-[11px] text-primary">
+                                  <Repeat className="h-3 w-3" /> Yerine say
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end" className="max-w-[18rem]">
+                                {pendingNames.map((name, i) => (
+                                  <div key={name}>
+                                    {i > 0 && <DropdownMenuSeparator />}
+                                    <DropdownMenuLabel className="text-xs font-medium">{f.name.trim()}, {name} yerine sayılsın</DropdownMenuLabel>
+                                    <DropdownMenuItem onSelect={() => equivalents.add(dietitianId, name, f.name, 'client')}>Yalnızca bu danışan</DropdownMenuItem>
+                                    <DropdownMenuItem onSelect={() => equivalents.add(dietitianId, name, f.name, 'all')}>Tüm danışanlarım</DropdownMenuItem>
+                                  </div>
+                                ))}
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          )}
+                          <span className="text-xs text-muted-foreground">{f.calories} kcal</span>
+                        </span>
                       </div>
                     ))}
                   </CardContent>
