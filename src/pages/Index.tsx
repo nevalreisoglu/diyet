@@ -23,6 +23,7 @@ import { DailyCoachCard } from '@/components/DailyCoachCard';
 import { IntakeDialog } from '@/components/IntakeDialog';
 import { WeeklyCheckinCard } from '@/components/WeeklyCheckinCard';
 import { useMyVoice } from '@/hooks/useClientVoice';
+import { useFoodEquivalents } from '@/hooks/useFoodEquivalents';
 import { computePlanAdherence } from '@/lib/planAdherence';
 import { MealType, mealLabel, mealTypeLabels } from '@/types/nutrition';
 import { Loader2 } from 'lucide-react';
@@ -57,12 +58,15 @@ const Index = () => {
   const { measurements } = useBodyMeasurements(user?.id);
   const coach = useDailyCoach(user?.id);
   const voice = useMyVoice(user?.id);
+  // Diyetisyenin bu danışan için tanımladığı değişimler; yalnızca diyetisyen planı için geçerli
+  const { map: allEquivalents } = useFoodEquivalents(user?.id, !!user);
 
   const totalCalories = getTotalCalories();
+  const equivalents = planSource === 'dietitian' ? allEquivalents : undefined;
 
   const adherence = useMemo(
-    () => computePlanAdherence(customFoods, getMealFoods),
-    [customFoods, getMealFoods]
+    () => computePlanAdherence(customFoods, getMealFoods, equivalents),
+    [customFoods, getMealFoods, equivalents]
   );
 
 
@@ -204,6 +208,7 @@ const Index = () => {
                 calories={getMealCalories(mealType)}
                 foods={getMealFoods(mealType)}
                 plannedFoods={customFoods.filter((f) => f.meal_type === mealType)}
+                equivalents={equivalents}
                 scheduledTime={getScheduleForMeal(mealType)}
                 onAddFood={() => handleOpenAddFood(mealType)}
                 onAddPlannedFoods={(list) => addFoods(mealType, list.map((f) => ({ name: f.name, calories: f.calories, protein: f.protein, carbs: f.carbs, fat: f.fat })))}

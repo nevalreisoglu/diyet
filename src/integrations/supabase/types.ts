@@ -409,6 +409,33 @@ export type Database = {
         }
         Relationships: []
       }
+      food_equivalents: {
+        Row: {
+          client_id: string | null
+          created_at: string
+          dietitian_id: string
+          id: string
+          planned_name_normalized: string
+          substitute_name_normalized: string
+        }
+        Insert: {
+          client_id?: string | null
+          created_at?: string
+          dietitian_id: string
+          id?: string
+          planned_name_normalized: string
+          substitute_name_normalized: string
+        }
+        Update: {
+          client_id?: string | null
+          created_at?: string
+          dietitian_id?: string
+          id?: string
+          planned_name_normalized?: string
+          substitute_name_normalized?: string
+        }
+        Relationships: []
+      }
       meals: {
         Row: {
           created_at: string

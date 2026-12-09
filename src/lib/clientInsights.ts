@@ -1,5 +1,5 @@
 import { MealLabels, MealType, mealLabel } from '@/types/nutrition';
-import { computePlanAdherence, PlanAdherence } from '@/lib/planAdherence';
+import { computePlanAdherence, EquivalenceMap, normalizeFoodName, PlanAdherence } from '@/lib/planAdherence';
 import { splitOptions } from '@/lib/planOptions';
 import { addDays } from '@/lib/dates';
 
@@ -22,7 +22,8 @@ export type InsightKind =
   | 'log_times'
   | 'trend'
   | 'no_plan'
-  | 'self_report';
+  | 'self_report'
+  | 'swaps';
 
 export interface InsightEvidence {
   date: string;
@@ -66,6 +67,8 @@ export interface InsightInput {
   today: string;
   days: InsightDay[];
   mealLabels?: MealLabels;
+  /** Diyetisyenin tanımladığı eşdeğerlikler; verilirse değişimle yenenler de uyum sayılır */
+  equivalents?: EquivalenceMap;
   /** Kayıt saatlerinin yerel saate çevrilmesi için; varsayılan Türkiye (UTC+3) */
   utcOffsetMinutes?: number;
 }
@@ -80,6 +83,8 @@ export interface InsightMetrics {
   prev7Pct: number | null;
   lastLogDate: string | null;
   longestGapDays: number;
+  /** Dönemde değişimle (eşdeğeriyle) tutulan plan satırı sayısı */
+  swappedRows: number;
 }
 
 export type ClientInsightsResult =
@@ -90,7 +95,7 @@ const WEEKDAY_NAMES = ['pazar', 'pazartesi', 'salı', 'çarşamba', 'perşembe',
 const SEVERITY_ORDER: Record<InsightSeverity, number> = { high: 0, medium: 1, low: 2, positive: 3 };
 const MEAL_ORDER: MealType[] = ['breakfast', 'snack1', 'lunch', 'snack2', 'dinner', 'snack3'];
 
-const normalize = (s: string) => s.trim().toLocaleLowerCase('tr-TR');
+const normalize = normalizeFoodName;
 const weekdayOf = (date: string) => new Date(`${date}T00:00:00`).getDay();
 const isWeekend = (date: string) => [0, 6].includes(weekdayOf(date));
 const avg = (values: number[]) => (values.length ? Math.round(values.reduce((s, v) => s + v, 0) / values.length) : null);
@@ -126,7 +131,7 @@ const buildStats = (input: InsightInput): DayStat[] => {
       day,
       logged: day.logs.length > 0 || !!day.hasOtherLog,
       // Uyum yalnızca hem planı hem yemek kaydı olan günlerde anlamlıdır; kayıtsız gün "uymadı" sayılmaz
-      adherence: hasPlan && day.logs.length > 0 ? computePlanAdherence(day.plan, (m) => logsOf(day, m)) : null,
+      adherence: hasPlan && day.logs.length > 0 ? computePlanAdherence(day.plan, (m) => logsOf(day, m), input.equivalents) : null,
     });
   }
   return stats;
@@ -270,10 +275,21 @@ const preferredOption = (withAdherence: DayStat[], labels?: MealLabels): Insight
 const offPlan = (withAdherence: DayStat[], labels?: MealLabels): Insight | null => {
   const byName = new Map<string, { name: string; days: { date: string; meal: MealType }[] }>();
   for (const s of withAdherence) {
+    // Değişim olarak sayılan kayıtlar liste dışı değildir
+    const usedAsSwap = new Map<MealType, string[]>();
+    for (const meal of MEAL_ORDER) {
+      usedAsSwap.set(meal, (s.adherence!.byMeal[meal]?.swaps ?? []).map((w) => normalize(w.substitute)));
+    }
     for (const log of s.day.logs) {
       const plannedNames = s.day.plan.filter((p) => p.meal_type === log.meal_type).map((p) => normalize(p.name));
       const key = normalize(log.name);
       if (!key || plannedNames.includes(key)) continue;
+      const swaps = usedAsSwap.get(log.meal_type) ?? [];
+      const swapIndex = swaps.indexOf(key);
+      if (swapIndex >= 0) {
+        swaps.splice(swapIndex, 1);
+        continue;
+      }
       const entry = byName.get(key) ?? { name: log.name.trim(), days: [] };
       entry.days.push({ date: s.date, meal: log.meal_type });
       byName.set(key, entry);
@@ -305,7 +321,11 @@ const neverEaten = (withAdherence: DayStat[], labels?: MealLabels): Insight | nu
     for (const meal of MEAL_ORDER) {
       const result = s.adherence!.byMeal[meal];
       if (!result) continue;
-      const logged = logsOf(s.day, meal).map((l) => normalize(l.name));
+      const logged = [
+        ...logsOf(s.day, meal).map((l) => normalize(l.name)),
+        // Değişimle tutulan satır yenmiş sayılır
+        ...result.swaps.map((w) => normalize(w.planned)),
+      ];
       // Alternatifli öğünde yalnızca sayılan set "planlandı" kabul edilir; seçilmeyen set eksik sayılmaz
       const counted = s.day.plan.filter((p) => p.meal_type === meal && (p.option_group ?? 1) === result.option);
       for (const row of counted) {
@@ -328,6 +348,35 @@ const neverEaten = (withAdherence: DayStat[], labels?: MealLabels): Insight | nu
     evidence: top
       .flatMap((r) => r.planned.map((date) => ({ date, detail: `${r.name} planlıydı, işaretlenmedi` })))
       .sort((a, b) => a.date.localeCompare(b.date)),
+  };
+};
+
+const swapPattern = (withAdherence: DayStat[]): { insight: Insight | null; total: number } => {
+  const pairs = new Map<string, { planned: string; substitute: string; dates: string[] }>();
+  let total = 0;
+  for (const s of withAdherence) {
+    for (const meal of MEAL_ORDER) {
+      for (const swap of s.adherence!.byMeal[meal]?.swaps ?? []) {
+        total += 1;
+        const key = `${normalize(swap.planned)}|${normalize(swap.substitute)}`;
+        const entry = pairs.get(key) ?? { planned: swap.planned, substitute: swap.substitute, dates: [] };
+        entry.dates.push(s.date);
+        pairs.set(key, entry);
+      }
+    }
+  }
+  if (total === 0) return { insight: null, total };
+  const top = [...pairs.values()].sort((a, b) => b.dates.length - a.dates.length).slice(0, 3);
+  return {
+    total,
+    insight: {
+      kind: 'swaps',
+      text: `Değişimle uyum: ${top.map((p) => `${p.planned} yerine ${p.substitute} (${p.dates.length} kez)`).join('; ')}.`,
+      severity: 'low',
+      evidence: top
+        .flatMap((p) => p.dates.map((date) => ({ date, detail: `${p.planned} yerine ${p.substitute}` })))
+        .sort((a, b) => a.date.localeCompare(b.date)),
+    },
   };
 };
 
@@ -456,6 +505,7 @@ export const computeClientInsights = (input: InsightInput): ClientInsightsResult
   const withAdherence = stats.filter((s) => s.adherence && s.adherence.planned > 0);
   const overallPct = avg(withAdherence.map((s) => s.adherence!.pct));
   const labels = input.mealLabels;
+  const swaps = swapPattern(withAdherence);
   const insights: Insight[] = [logging.insight];
   let weekdayPct: number | null = null;
   let weekendPct: number | null = null;
@@ -482,6 +532,7 @@ export const computeClientInsights = (input: InsightInput): ClientInsightsResult
       offPlan(withAdherence, labels),
       neverEaten(withAdherence, labels),
       preferredOption(withAdherence, labels),
+      swaps.insight,
     ];
     insights.push(...candidates.filter((i): i is Insight => i !== null));
   }
@@ -502,6 +553,7 @@ export const computeClientInsights = (input: InsightInput): ClientInsightsResult
       prev7Pct,
       lastLogDate: logging.lastLogDate,
       longestGapDays: logging.gap,
+      swappedRows: swaps.total,
     },
   };
 };

@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Plus, X, ChevronDown, ChevronUp, ListPlus } from 'lucide-react';
+import { Plus, X, ChevronDown, ChevronUp, ListPlus, Repeat } from 'lucide-react';
 import { MealType, mealTypeIcons, FoodItem } from '@/types/nutrition';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { MealTimeEditor } from '@/components/MealTimeEditor';
 import type { CustomFood } from '@/hooks/useCustomFoods';
 import { splitOptions } from '@/lib/planOptions';
+import { EquivalenceMap, matchPlanRows, normalizeFoodName } from '@/lib/planAdherence';
 
 interface MealCardProps {
   mealType: MealType;
@@ -14,6 +15,8 @@ interface MealCardProps {
   calories: number;
   foods: FoodItem[];
   plannedFoods?: CustomFood[];
+  /** Diyetisyenin tanımladığı değişimler: plan satırı yerine sayılan yiyecekler */
+  equivalents?: EquivalenceMap;
   scheduledTime?: string | null;
   onAddFood: () => void;
   onAddPlannedFoods?: (foods: CustomFood[]) => void;
@@ -42,7 +45,6 @@ const mealIconBgClasses: Record<MealType, string> = {
 };
 
 const PREVIEW_COUNT = 5;
-const normalize = (s: string) => s.trim().toLocaleLowerCase('tr-TR');
 
 export const MealCard = ({
   mealType,
@@ -50,6 +52,7 @@ export const MealCard = ({
   calories,
   foods,
   plannedFoods = [],
+  equivalents,
   scheduledTime,
   onAddFood,
   onAddPlannedFoods,
@@ -64,13 +67,9 @@ export const MealCard = ({
   // Alternatif setler ayrı ayrı eşleştirilir: iki sette de geçen yiyecek ikisinde de işaretli görünür.
   const matchedIds = new Set<string>();
   const options = splitOptions(plannedFoods).map((option) => {
-    const unmatched = [...foods];
-    const rows = option.items.map((planned) => {
-      const idx = unmatched.findIndex((f) => normalize(f.name) === normalize(planned.name));
-      const logged = idx >= 0 ? unmatched.splice(idx, 1)[0] : null;
-      if (logged) matchedIds.add(logged.id);
-      return { planned, logged };
-    });
+    // Birebir eşleşmeyen satır, aynı öğünde eşdeğeri yenmişse "değişimle uyuldu" sayılır
+    const rows = matchPlanRows(option.items, foods, equivalents);
+    rows.forEach((r) => { if (r.logged) matchedIds.add(r.logged.id); });
     return {
       group: option.group,
       rows,
@@ -79,6 +78,10 @@ export const MealCard = ({
     };
   });
   type PlanRow = (typeof options)[number]['rows'][number];
+  const substitutesOf = (name: string) => {
+    const names = equivalents?.get(normalizeFoodName(name));
+    return names && names.size > 0 ? [...names].join(', ') : null;
+  };
   const extras = foods.filter((f) => !matchedIds.has(f.id));
   const hasPlan = plannedFoods.length > 0;
   const hasAlternatives = options.length > 1;
@@ -161,7 +164,7 @@ export const MealCard = ({
                     key={row.planned.id}
                     onClick={() => toggleRow(row)}
                     className={`flex items-center gap-3 py-2 px-3 rounded-xl cursor-pointer transition-colors ${
-                      row.logged ? 'bg-primary/10' : 'bg-background/50 hover:bg-background/80'
+                      row.swapped ? 'bg-sky-500/10' : row.logged ? 'bg-primary/10' : 'bg-background/50 hover:bg-background/80'
                     }`}
                   >
                     <Checkbox
@@ -170,8 +173,15 @@ export const MealCard = ({
                       onClick={(e) => e.stopPropagation()}
                       aria-label={row.planned.name}
                     />
-                    <span className="flex-1 min-w-0 text-sm font-medium text-foreground truncate">
-                      {row.planned.name}
+                    <span className="flex-1 min-w-0">
+                      <span className="block text-sm font-medium text-foreground truncate">{row.planned.name}</span>
+                      {row.swapped && row.logged ? (
+                        <span className="flex items-center gap-1 text-[11px] text-sky-700 dark:text-sky-400 truncate">
+                          <Repeat className="h-3 w-3 shrink-0" /> değişimle uyuldu: {row.logged.name}
+                        </span>
+                      ) : !row.logged && substitutesOf(row.planned.name) ? (
+                        <span className="block text-[11px] text-muted-foreground truncate">yerine: {substitutesOf(row.planned.name)}</span>
+                      ) : null}
                     </span>
                     <span className="text-xs text-muted-foreground shrink-0">
                       {(row.logged ?? row.planned).calories} kcal

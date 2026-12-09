@@ -100,7 +100,7 @@ const ClientDetail = () => {
             <PlanEditor dietitianId={user.id} clientId={clientId} date={planDate} onDateChange={setPlanDate} />
           </TabsContent>
           <TabsContent value="tracking">
-            <ClientTracking clientId={clientId} targetCalories={profile.target_calories ?? 2000} targetWaterMl={profile.target_water_ml ?? 2000} />
+            <ClientTracking dietitianId={user.id} clientId={clientId} targetCalories={profile.target_calories ?? 2000} targetWaterMl={profile.target_water_ml ?? 2000} />
           </TabsContent>
           <TabsContent value="measurements">
             <ClientMeasurements clientId={clientId} />
