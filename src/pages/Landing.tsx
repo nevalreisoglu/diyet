@@ -2,20 +2,19 @@ import { Link } from 'react-router-dom';
 import {
   ArrowRight,
   Barcode,
-  BellRing,
   Camera,
-  Check,
   ClipboardList,
-  Droplets,
+  CopyPlus,
+  FileText,
   Leaf,
-  LineChart,
   ListChecks,
+  MessageCircle,
   Mic,
-  Ruler,
+  Radar,
+  Repeat,
+  ScanSearch,
   Smartphone,
   Sparkles,
-  Split,
-  UserPlus,
   type LucideIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -29,28 +28,29 @@ interface Feature {
   text: string;
 }
 
-const clientFeatures: Feature[] = [
-  { icon: Camera, title: 'Fotoğrafla ekle', text: 'Tabağınızın fotoğrafını çekin, yapay zekâ yiyecekleri ve kalorisini çıkarsın.' },
-  { icon: Mic, title: 'Sesle ekle', text: '“Bir kase yoğurt, iki dilim ekmek” demeniz yeterli.' },
-  { icon: Barcode, title: 'Barkod okut', text: 'Paketli ürünlerin besin değerleri barkoddan gelir.' },
-  { icon: Droplets, title: 'Su, çay, kahve, egzersiz', text: 'Günün geri kalanı da aynı ekranda, tek dokunuşla.' },
-  { icon: Sparkles, title: 'Günlük yapay zekâ koçu', text: 'Gününüzü özetler, yarın için tek bir net öneri verir.' },
-  { icon: LineChart, title: 'Kilo tahmini ve grafikler', text: 'Gidişatınıza göre hedef kilonuza ne zaman varacağınızı görün.' },
+// Yalnızca uygulamada gerçekten bulunan özellikler yazılır
+const dietitianFeatures: Feature[] = [
+  { icon: ScanSearch, title: 'Danışanı tanıyın', text: 'Tanı ekranı kayıtlardaki örüntüyü cümleye döker: hangi öğünü atlıyor, hafta sonu ne oluyor, plandaki neyi hiç yemiyor.' },
+  { icon: Radar, title: 'Risk radarı', text: 'Paneliniz danışanları ilgi sırasına dizer. Kaydı bırakan ya da uyumu düşen danışan en üstte, nedeniyle birlikte görünür.' },
+  { icon: Sparkles, title: 'Görüşme öncesi özet', text: 'Randevudan önce tek dokunuşla kısa bir özet ve sorulabilecek sorular. Sayıları uygulama hesaplar, yapay zekâ yalnızca metni yazar.' },
+  { icon: Repeat, title: 'Değişimler', text: '“Bulgur yerine makarna” gibi eşdeğerleri bir kez tanımlayın; danışan değişim yaptığında plana uymuş sayılsın.' },
+  { icon: CopyPlus, title: 'Plan şablonları', text: 'Yazdığınız haftayı şablon olarak saklayın, başka bir danışana birkaç dokunuşla uygulayın.' },
+  { icon: FileText, title: 'İlerleme raporu', text: 'Dönemin ölçümlerini ve uyumunu tek sayfada toplayın, notunuzu ekleyip danışanla paylaşın. Yazdırılır ya da PDF olarak kaydedilir.' },
+  { icon: ClipboardList, title: 'Gün gün plan', text: 'Öğünleri kendiniz adlandırın, “veya” ile alternatif verin; kalorileri isterseniz yapay zekâ hesaplasın.' },
+  { icon: MessageCircle, title: 'Mesajlaşma', text: 'Danışanla uygulamanın içinden yazışın; plan, kayıt ve konuşma aynı yerde dursun.' },
 ];
 
-const dietitianFeatures: Feature[] = [
-  { icon: UserPlus, title: 'Danışanı kodla bağlayın', text: 'Davet kodunu paylaşın, danışan uygulamadan size bağlansın.' },
-  { icon: ClipboardList, title: 'Gün gün plan yazın', text: 'Öğünleri kendiniz adlandırın, yiyecekleri yazın; kalorileri yapay zekâ hesaplasın.' },
-  { icon: Split, title: 'Alternatifli öğünler', text: 'Bir öğüne “veya” ile üç seçenek verin; danışan hepsini görsün.' },
-  { icon: ListChecks, title: 'Uyum takibi', text: 'Danışan listenin ne kadarına uydu, neyi atladı, ne ekledi — gün gün.' },
-  { icon: Ruler, title: 'Ölçümler', text: 'Kilo, yağ oranı ve çevre ölçülerinin seyrini tek yerde izleyin.' },
-  { icon: BellRing, title: 'Güne not', text: 'Yazdığınız not danışanın ana sayfasında görünür.' },
+const clientFeatures: Feature[] = [
+  { icon: ListChecks, title: 'Listeden işaretle', text: 'Planınız ana sayfada. Yediğiniz yiyeceğe dokunmanız yeterli.' },
+  { icon: Camera, title: 'Fotoğrafla ekle', text: 'Liste dışına çıktıysanız tabağın fotoğrafını çekin; yiyecekleri ve kalorisini yapay zekâ çıkarsın.' },
+  { icon: Mic, title: 'Sesle ekle', text: '“Bir kase yoğurt, iki dilim ekmek” demeniz yeterli.' },
+  { icon: Barcode, title: 'Barkod okut', text: 'Paketli ürünlerin besin değerleri barkoddan gelir.' },
 ];
 
 const steps = [
-  { title: 'Hesabınızı açın', text: 'E-posta ile bir dakikada. Danışan mısınız, diyetisyen mi, kayıtta seçersiniz.' },
-  { title: 'Listenizi alın ya da yazın', text: 'Diyetisyeninizin planı ana sayfanıza düşer; diyetisyeniniz yoksa kendi listenizi girersiniz.' },
-  { title: 'Yediğinizi işaretleyin', text: 'Listeden tek dokunuşla işaretleyin, liste dışını fotoğraf, ses ya da barkodla ekleyin.' },
+  { title: 'Diyetisyen hesabı açın', text: 'E-posta ile bir dakikada. Kayıtta “Diyetisyenim” seçeneğini işaretleyin.' },
+  { title: 'Danışanınızı bağlayın', text: 'Davet kodunuzu paylaşın; danışan kendi hesabından kodu girer ve planını sizden almaya başlar.' },
+  { title: 'Planı yazın, gerisini izleyin', text: 'Danışan yediğini işaretledikçe uyum, atlanan öğünler ve örüntüler panelinizde birikir.' },
 ];
 
 const Logo = () => (
@@ -78,68 +78,52 @@ const FeatureGrid = ({ features }: { features: Feature[] }) => (
   </ul>
 );
 
-// Danışan ana sayfasının temsili önizlemesi
-const PhonePreview = () => {
-  const eaten = 1120;
-  const target = 1600;
-  const circumference = 2 * Math.PI * 42;
-  return (
-    <div aria-hidden="true" className="relative mx-auto w-[280px] sm:w-[300px]">
-      <div className="absolute -inset-8 rounded-full bg-primary/15 blur-3xl" />
-      <div className="relative rounded-[2.5rem] border border-border bg-foreground/90 p-2.5 shadow-[var(--shadow-lg)]">
-        <div className="space-y-3 overflow-hidden rounded-[2rem] bg-background p-4">
-          <div className="flex items-center gap-4 rounded-2xl border border-border bg-card p-4">
-            <svg viewBox="0 0 100 100" className="h-20 w-20 -rotate-90">
-              <circle cx="50" cy="50" r="42" fill="none" strokeWidth="10" className="stroke-secondary" />
-              <circle
-                cx="50" cy="50" r="42" fill="none" strokeWidth="10" strokeLinecap="round"
-                className="stroke-primary"
-                strokeDasharray={circumference}
-                strokeDashoffset={circumference * (1 - eaten / target)}
-              />
-            </svg>
-            <div>
-              <p className="text-xs text-muted-foreground">Günlük kalori</p>
-              <p className="text-2xl font-bold tabular-nums text-foreground">{eaten}</p>
-              <p className="text-xs text-muted-foreground">/ {target} kcal</p>
-            </div>
-          </div>
+const previewInsights = [
+  { dot: 'bg-red-500', label: 'Öncelikli', text: 'Hafta sonu uyumu %48, hafta içi %82.' },
+  { dot: 'bg-amber-500', label: 'Dikkat', text: 'Son 4 haftada ikindi ara öğününü 11 kez atladı.' },
+  { dot: 'bg-green-500', label: 'Güçlü yön', text: '28 günün 25 gününde kayıt tuttu.' },
+];
 
-          <div className="rounded-2xl border border-border bg-card p-3.5">
-            <div className="mb-2.5 flex items-center justify-between">
-              <p className="text-sm font-semibold text-foreground">☀️ Öğle Yemeği</p>
-              <p className="text-xs tabular-nums text-muted-foreground">420 kcal</p>
-            </div>
-            <p className="mb-1.5 text-[11px] font-medium text-foreground">Seçenek 1</p>
-            {['Izgara köfte', 'Bulgur pilavı'].map((name) => (
-              <div key={name} className="mb-1.5 flex items-center gap-2 rounded-lg bg-primary/10 px-2.5 py-1.5 text-xs text-foreground">
-                <span className="flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground">
-                  <Check className="h-3 w-3" />
-                </span>
-                {name}
-              </div>
-            ))}
-            <div className="my-2 flex items-center gap-2 text-[10px] uppercase tracking-wide text-muted-foreground">
-              <span className="h-px flex-1 bg-border" />veya<span className="h-px flex-1 bg-border" />
-            </div>
-            <p className="mb-1.5 text-[11px] font-medium text-foreground">Seçenek 2</p>
-            <div className="flex items-center gap-2 rounded-lg bg-secondary/60 px-2.5 py-1.5 text-xs text-muted-foreground">
-              <span className="h-4 w-4 rounded-full border border-border" />
-              Tavuk salata, ayran
-            </div>
-          </div>
-
-          <div className="flex items-start gap-2.5 rounded-2xl border border-primary/20 bg-primary/5 p-3.5">
-            <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-            <p className="text-xs leading-relaxed text-foreground">
-              Listenin %80’ine uydun. Akşam için suyu biraz artır, hedefe 2 bardak kaldı.
-            </p>
-          </div>
+// Diyetisyenin "Tanı" ekranının temsili önizlemesi (örnek danışan, örnek veriler)
+const PhonePreview = () => (
+  <div aria-hidden="true" className="relative mx-auto w-[280px] sm:w-[300px]">
+    <div className="absolute -inset-8 rounded-full bg-primary/15 blur-3xl" />
+    <div className="relative rounded-[2.5rem] border border-border bg-foreground/90 p-2.5 shadow-[var(--shadow-lg)]">
+      <div className="space-y-3 overflow-hidden rounded-[2rem] bg-background p-4">
+        <div>
+          <p className="text-base font-bold text-foreground">Elif K.</p>
+          <p className="text-[11px] text-muted-foreground">68,4 kg → hedef 62 kg · 1500 kcal/gün</p>
         </div>
+
+        <div className="grid grid-cols-4 gap-1 rounded-xl bg-secondary/70 p-1 text-center text-[10px] font-medium text-muted-foreground">
+          <span className="rounded-lg bg-card py-1.5 text-foreground shadow-sm">Tanı</span>
+          <span className="py-1.5">Plan</span>
+          <span className="py-1.5">Takip</span>
+          <span className="py-1.5">Rapor</span>
+        </div>
+
+        <div className="rounded-2xl border border-primary/25 bg-primary/5 p-3.5">
+          <p className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-foreground">
+            <Sparkles className="h-3.5 w-3.5 text-primary" /> Görüşme öncesi özet
+          </p>
+          <p className="text-[11px] leading-relaxed text-foreground">
+            Hafta içi düzenli, hafta sonu plandan uzaklaşıyor. İkindi ara öğünü çoğu gün boş kalıyor.
+          </p>
+          <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">Sorulabilir: Cumartesi günleri öğle yemeğini nerede yiyor?</p>
+        </div>
+
+        {previewInsights.map(({ dot, label, text }) => (
+          <div key={text} className="rounded-2xl border border-border bg-card p-3">
+            <p className="mb-1 flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+              <span className={`h-2 w-2 rounded-full ${dot}`} /> {label}
+            </p>
+            <p className="text-xs leading-relaxed text-foreground">{text}</p>
+          </div>
+        ))}
       </div>
     </div>
-  );
-};
+  </div>
+);
 
 const Landing = () => (
   <div className="min-h-screen bg-background text-foreground">
@@ -151,7 +135,7 @@ const Landing = () => (
             <Link to="/auth">Giriş yap</Link>
           </Button>
           <Button asChild size="sm" className="hidden sm:inline-flex">
-            <Link to={SIGNUP}>Kayıt ol</Link>
+            <Link to={DIETITIAN_SIGNUP}>Diyetisyen hesabı aç</Link>
           </Button>
         </nav>
       </div>
@@ -162,21 +146,21 @@ const Landing = () => (
         <div className="mx-auto grid max-w-5xl items-center gap-12 px-4 py-14 md:grid-cols-[1.1fr_0.9fr] md:py-20">
           <div className="animate-slide-up">
             <p className="mb-4 inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
-              <Leaf className="h-3.5 w-3.5" /> Danışanlar ve diyetisyenler için
+              <Leaf className="h-3.5 w-3.5" /> Diyetisyenler için
             </p>
             <h1 className="text-balance text-4xl font-bold leading-[1.1] tracking-tight text-foreground sm:text-5xl">
-              Diyet listeniz cebinizde, yediğiniz her şey kayıtta.
+              Danışanınızı iki görüşme arasında da tanıyın.
             </h1>
             <p className="mt-5 max-w-xl text-lg leading-relaxed text-muted-foreground">
-              Beslenme Günlüğü, diyetisyeninizin yazdığı planı ana sayfanıza getirir. Siz yediğinizi işaretlersiniz;
-              kalori, su ve kilo takibini uygulama tutar.
+              Beslenme Günlüğü, danışanınızın günlük kayıtlarını sizin için okur. Kim planın gerisinde kalıyor, hangi öğün
+              atlanıyor, hafta sonu ne değişiyor: görüşmeye bunları bilerek girersiniz.
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <Button asChild size="lg" className="gap-2">
-                <Link to={SIGNUP}>Hemen başla <ArrowRight className="h-4 w-4" /></Link>
+                <Link to={DIETITIAN_SIGNUP}>Diyetisyen hesabı aç <ArrowRight className="h-4 w-4" /></Link>
               </Button>
               <Button asChild size="lg" variant="outline">
-                <Link to={DIETITIAN_SIGNUP}>Diyetisyenim</Link>
+                <Link to={SIGNUP}>Danışanım, kayıt ol</Link>
               </Button>
             </div>
             <p className="mt-4 flex items-center gap-1.5 text-sm text-muted-foreground">
@@ -189,27 +173,30 @@ const Landing = () => (
 
       <section className="mx-auto max-w-5xl px-4 py-16">
         <div className="mb-10 max-w-2xl">
-          <p className="text-sm font-semibold uppercase tracking-wide text-primary">Danışanlar için</p>
-          <h2 className="mt-2 text-3xl font-bold tracking-tight text-foreground">Kayıt tutmak, yemek yemekten uzun sürmesin</h2>
+          <p className="text-sm font-semibold uppercase tracking-wide text-primary">Diyetisyenler için</p>
+          <h2 className="mt-2 text-3xl font-bold tracking-tight text-foreground">Veri değil, örüntü görün</h2>
           <p className="mt-3 text-muted-foreground">
-            Listenizdeki yiyeceği tek dokunuşla işaretleyin. Liste dışına çıktıysanız yazmak zorunda değilsiniz.
+            Tablolara bakıp anlam çıkarmanız gerekmez. Uygulama kayıtları okur ve otuz saniyede okunacak cümlelere çevirir.
           </p>
         </div>
-        <FeatureGrid features={clientFeatures} />
+        <FeatureGrid features={dietitianFeatures} />
+        <Button asChild className="mt-10 gap-2">
+          <Link to={DIETITIAN_SIGNUP}>Diyetisyen hesabı aç <ArrowRight className="h-4 w-4" /></Link>
+        </Button>
       </section>
 
       <section className="border-y border-border bg-secondary/40">
         <div className="mx-auto max-w-5xl px-4 py-16">
           <div className="mb-10 max-w-2xl">
-            <p className="text-sm font-semibold uppercase tracking-wide text-primary">Diyetisyenler için</p>
-            <h2 className="mt-2 text-3xl font-bold tracking-tight text-foreground">Planı yazın, uyumu görün</h2>
+            <p className="text-sm font-semibold uppercase tracking-wide text-primary">Danışanlar için</p>
+            <h2 className="mt-2 text-3xl font-bold tracking-tight text-foreground">Kayıt tutmak, yemek yemekten uzun sürmesin</h2>
             <p className="mt-3 text-muted-foreground">
-              Listeyi kâğıda ya da mesaja değil, danışanın her gün açtığı ekrana yazın. Ne yediğini sormanıza gerek kalmasın.
+              Sizin göreceğiniz her şey danışanın tuttuğu kayda dayanır; bu yüzden kayıt birkaç saniye sürer.
             </p>
           </div>
-          <FeatureGrid features={dietitianFeatures} />
-          <Button asChild className="mt-10 gap-2">
-            <Link to={DIETITIAN_SIGNUP}>Diyetisyen hesabı aç <ArrowRight className="h-4 w-4" /></Link>
+          <FeatureGrid features={clientFeatures} />
+          <Button asChild variant="outline" className="mt-10 gap-2">
+            <Link to={SIGNUP}>Danışan olarak kayıt ol <ArrowRight className="h-4 w-4" /></Link>
           </Button>
         </div>
       </section>
@@ -227,17 +214,20 @@ const Landing = () => (
             </li>
           ))}
         </ol>
+        <p className="mt-8 text-sm text-muted-foreground">
+          Tanı ekranındaki örüntüler, danışanın en az 14 günlük kaydı biriktiğinde görünmeye başlar.
+        </p>
       </section>
 
       <section className="mx-auto max-w-5xl px-4 pb-16">
         <div className="rounded-3xl gradient-primary px-6 py-12 text-center shadow-[var(--shadow-lg)] sm:px-12">
-          <h2 className="text-balance text-3xl font-bold tracking-tight text-primary-foreground">Bugünkü ilk öğününüzle başlayın</h2>
+          <h2 className="text-balance text-3xl font-bold tracking-tight text-primary-foreground">İlk danışanınızı bugün bağlayın</h2>
           <p className="mx-auto mt-3 max-w-xl text-primary-foreground/90">
-            Hesap açmak bir dakika sürer. Diyetisyeniniz varsa kodunu girin, yoksa kendi listenizle devam edin.
+            Hesap açmak bir dakika sürer. Davet kodunuzu paylaşın, planı yazın; danışanınız kaydettikçe siz tanıyın.
           </p>
           <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
             <Button asChild size="lg" variant="secondary" className="gap-2">
-              <Link to={SIGNUP}>Kayıt ol <ArrowRight className="h-4 w-4" /></Link>
+              <Link to={DIETITIAN_SIGNUP}>Diyetisyen hesabı aç <ArrowRight className="h-4 w-4" /></Link>
             </Button>
             <Button asChild size="lg" variant="ghost" className="text-primary-foreground hover:bg-white/15 hover:text-primary-foreground">
               <Link to="/auth">Zaten hesabım var</Link>
