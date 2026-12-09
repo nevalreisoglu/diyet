@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
+import type { ClientOverview } from '@/lib/clientRisk';
+import { todayStr } from '@/lib/dates';
 
 export interface LinkedDietitian {
   linkId: string;
@@ -84,52 +86,91 @@ export const useMyDietitian = (userId: string | undefined) => {
   return { dietitian, loading, working, linkWithCode, unlink, refetch };
 };
 
-export interface ClientSummary {
-  linkId: string;
-  clientId: string;
-  displayName: string | null;
-  currentWeightKg: number | null;
-  targetCalories: number | null;
-  linkedAt: string;
-}
+const isMissingFunction = (error: { code?: string; message?: string } | null) =>
+  !!error && (error.code === 'PGRST202' || error.code === '42883' || /dietitian_client_overview/.test(error.message ?? ''));
 
-// Diyetisyen tarafı: danışan listesi ve davet kodu
+const toNum = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+
+// Diyetisyen tarafı: danışan listesi (risk sinyalleriyle) ve davet kodu
 export const useDietitianClients = (dietitianId: string | undefined) => {
-  const [clients, setClients] = useState<ClientSummary[]>([]);
+  const [clients, setClients] = useState<ClientOverview[]>([]);
+  // dietitian_client_overview() henüz kurulmamış veritabanında liste risk bilgisi olmadan açılır
+  const [riskAvailable, setRiskAvailable] = useState(true);
   const [inviteCode, setInviteCode] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const { toast } = useToast();
 
+  const fetchLegacy = useCallback(async (id: string): Promise<ClientOverview[]> => {
+    const { data: links } = await supabase.from('dietitian_clients').select('id, client_id, created_at').eq('dietitian_id', id).eq('status', 'active').order('created_at');
+    const ids = (links ?? []).map((l) => l.client_id);
+    const { data: profiles } = ids.length
+      ? await supabase.from('profiles').select('user_id, display_name, current_weight_kg, target_weight_kg, target_calories').in('user_id', ids)
+      : { data: [] };
+    const byId = new Map((profiles ?? []).map((p) => [p.user_id, p]));
+    return (links ?? []).map((l) => {
+      const p = byId.get(l.client_id);
+      return {
+        linkId: l.id,
+        clientId: l.client_id,
+        displayName: p?.display_name ?? null,
+        linkedAt: l.created_at,
+        currentWeightKg: toNum(p?.current_weight_kg),
+        targetWeightKg: toNum(p?.target_weight_kg),
+        targetCalories: p?.target_calories ?? null,
+        lastLogDate: null,
+        adherenceLast7: null,
+        adherenceLast7Days: 0,
+        adherencePrev7: null,
+        adherencePrev7Days: 0,
+        latestWeightKg: null,
+        latestWeightDate: null,
+        previousWeightKg: null,
+        previousWeightDate: null,
+        hasPlanTomorrow: true,
+      };
+    });
+  }, []);
+
   const refetch = useCallback(async () => {
     if (!dietitianId) return;
     try {
-      const [{ data: links }, { data: invite }] = await Promise.all([
-        supabase.from('dietitian_clients').select('id, client_id, created_at').eq('dietitian_id', dietitianId).eq('status', 'active').order('created_at'),
+      const [overview, { data: invite }] = await Promise.all([
+        supabase.rpc('dietitian_client_overview', { p_today: todayStr() }),
         supabase.from('dietitian_invites').select('code').eq('dietitian_id', dietitianId).maybeSingle(),
       ]);
       setInviteCode(invite?.code ?? null);
-      const ids = (links ?? []).map((l) => l.client_id);
-      const { data: profiles } = ids.length
-        ? await supabase.from('profiles').select('user_id, display_name, current_weight_kg, target_calories').in('user_id', ids)
-        : { data: [] as any[] };
-      const byId = new Map((profiles ?? []).map((p: any) => [p.user_id, p]));
-      setClients((links ?? []).map((l) => {
-        const p = byId.get(l.client_id);
-        return {
-          linkId: l.id,
-          clientId: l.client_id,
-          displayName: p?.display_name ?? null,
-          currentWeightKg: p?.current_weight_kg != null ? Number(p.current_weight_kg) : null,
-          targetCalories: p?.target_calories ?? null,
-          linkedAt: l.created_at,
-        };
-      }));
+      if (isMissingFunction(overview.error)) {
+        setRiskAvailable(false);
+        setClients(await fetchLegacy(dietitianId));
+        return;
+      }
+      if (overview.error) throw overview.error;
+      setRiskAvailable(true);
+      setClients((overview.data ?? []).map((r) => ({
+        linkId: r.link_id,
+        clientId: r.client_id,
+        displayName: r.display_name,
+        linkedAt: r.linked_at,
+        currentWeightKg: toNum(r.current_weight_kg),
+        targetWeightKg: toNum(r.target_weight_kg),
+        targetCalories: r.target_calories,
+        lastLogDate: r.last_log_date,
+        adherenceLast7: toNum(r.adherence_last7),
+        adherenceLast7Days: r.adherence_last7_days ?? 0,
+        adherencePrev7: toNum(r.adherence_prev7),
+        adherencePrev7Days: r.adherence_prev7_days ?? 0,
+        latestWeightKg: toNum(r.latest_weight_kg),
+        latestWeightDate: r.latest_weight_date,
+        previousWeightKg: toNum(r.previous_weight_kg),
+        previousWeightDate: r.previous_weight_date,
+        hasPlanTomorrow: !!r.has_plan_tomorrow,
+      })));
     } catch (error) {
       console.error('Error fetching clients:', error);
     } finally {
       setLoading(false);
     }
-  }, [dietitianId]);
+  }, [dietitianId, fetchLegacy]);
 
   useEffect(() => {
     refetch();
@@ -156,5 +197,5 @@ export const useDietitianClients = (dietitianId: string | undefined) => {
     }
   }, [refetch, toast]);
 
-  return { clients, inviteCode, loading, createInvite, removeClient, refetch };
+  return { clients, riskAvailable, inviteCode, loading, createInvite, removeClient, refetch };
 };
