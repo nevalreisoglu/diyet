@@ -1,9 +1,12 @@
 import { useState } from 'react';
-import { Stethoscope, Loader2, Link2, Unlink } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Stethoscope, Loader2, Link2, Unlink, MessageCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { useMyDietitian } from '@/hooks/useDietitianLink';
+import { useUnreadMessages } from '@/hooks/useMessages';
+import { badgeText } from '@/lib/messages';
 
 interface Props {
   userId?: string;
@@ -12,6 +15,8 @@ interface Props {
 export const MyDietitianCard = ({ userId }: Props) => {
   const { dietitian, loading, working, linkWithCode, unlink } = useMyDietitian(userId);
   const [code, setCode] = useState('');
+  const navigate = useNavigate();
+  const unread = useUnreadMessages(userId);
 
   return (
     <Card>
@@ -33,10 +38,21 @@ export const MyDietitianCard = ({ userId }: Props) => {
               <p className="text-sm font-medium text-foreground">{dietitian.displayName ?? 'Diyetisyeniniz'}</p>
               <p className="text-xs text-muted-foreground">Bağlı. Planınızı ve takibinizi görebilir.</p>
             </div>
-            <Button variant="outline" size="sm" onClick={unlink} disabled={working} className="gap-2 text-destructive hover:text-destructive">
-              <Unlink className="h-4 w-4" />
-              Bağlantıyı kaldır
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" onClick={() => navigate('/messages')} className="gap-2">
+                <MessageCircle className="h-4 w-4" />
+                Mesaj yaz
+                {unread.total > 0 && (
+                  <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-destructive text-destructive-foreground text-[11px] font-semibold leading-[18px] text-center" aria-label={`${unread.total} okunmamış mesaj`}>
+                    {badgeText(unread.total)}
+                  </span>
+                )}
+              </Button>
+              <Button variant="outline" size="sm" onClick={unlink} disabled={working} className="gap-2 text-destructive hover:text-destructive">
+                <Unlink className="h-4 w-4" />
+                Bağlantıyı kaldır
+              </Button>
+            </div>
           </div>
         ) : (
           <form

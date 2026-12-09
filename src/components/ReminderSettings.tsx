@@ -135,7 +135,7 @@ export const ReminderSettings = ({ userId }: ReminderSettingsProps) => {
                   Diyetisyenimden bildirim al
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  Diyetisyeniniz planınızı güncellediğinde ya da not yazdığında, uygulama kapalıyken de bu cihaza bildirim gelir.
+                  Diyetisyeniniz planınızı güncellediğinde, not ya da mesaj yazdığında, uygulama kapalıyken de bu cihaza bildirim gelir.
                 </p>
               </div>
             </label>

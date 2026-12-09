@@ -9,6 +9,8 @@ import { Button } from '@/components/ui/button';
 import { Loader2, Users, KeyRound, Copy, Check, ChevronRight, UserMinus, BellRing } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { rankClients, riskLabels, RiskLevel } from '@/lib/clientRisk';
+import { useUnreadMessages } from '@/hooks/useMessages';
+import { badgeText } from '@/lib/messages';
 import { todayStr } from '@/lib/dates';
 import { PlanTemplatesCard } from '@/components/dietitian/PlanTemplatesCard';
 import { FoodEquivalentsCard } from '@/components/dietitian/FoodEquivalentsCard';
@@ -21,6 +23,7 @@ const DietitianDashboard = () => {
   const { role, isDietitian, loading: roleLoading } = useRole(user?.id);
   const { clients, riskAvailable, inviteCode, loading, createInvite, removeClient } = useDietitianClients(user?.id);
   const ranked = useMemo(() => rankClients(clients, todayStr()), [clients]);
+  const unread = useUnreadMessages(user?.id);
   const needsAttention = ranked.filter((r) => r.risk.level === 'high');
   const [copied, setCopied] = useState(false);
   const { toast } = useToast();
@@ -152,7 +155,14 @@ const DietitianDashboard = () => {
                           )}
                         </div>
                       </div>
-                      <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
+                      <span className="flex items-center gap-1.5 shrink-0">
+                        {(unread.bySender.get(c.clientId) ?? 0) > 0 && (
+                          <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-destructive text-destructive-foreground text-[11px] font-semibold leading-[18px] text-center" aria-label={`${unread.bySender.get(c.clientId)} okunmamış mesaj`}>
+                            {badgeText(unread.bySender.get(c.clientId) ?? 0)}
+                          </span>
+                        )}
+                        <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                      </span>
                     </button>
                     <Button
                       variant="ghost"

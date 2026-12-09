@@ -12,6 +12,8 @@ import Auth from "./pages/Auth";
 import Landing from "./pages/Landing";
 import History from "./pages/History";
 import Settings from "./pages/Settings";
+import Messages from "./pages/Messages";
+import { useUnreadMessages } from "./hooks/useMessages";
 import Install from "./pages/Install";
 import MetabolicTwin from "./pages/MetabolicTwin";
 import UserManual from "./pages/UserManual";
@@ -54,6 +56,7 @@ function AppContent() {
   const { user } = useAuth();
   const { isDietitian } = useRole(user?.id);
   const location = useLocation();
+  const unread = useUnreadMessages(user?.id);
 
   // Auth sayfasında ve 404'te bottom nav gösterme
   const hideBottomNav = location.pathname === '/auth' || location.pathname === '/install' || location.pathname === '/reset-password';
@@ -70,6 +73,7 @@ function AppContent() {
         <Route path="/auth" element={<Auth />} />
         <Route path="/history" element={<History />} />
         <Route path="/settings" element={<Settings />} />
+        <Route path="/messages" element={<Messages />} />
         <Route path="/install" element={<Install />} />
         <Route path="/metabolic-twin" element={<MetabolicTwin />} />
         <Route path="/guide" element={<UserManual />} />
@@ -77,7 +81,7 @@ function AppContent() {
         {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
         <Route path="*" element={<NotFound />} />
       </Routes>
-      {user && !hideBottomNav && <BottomNavBar isDietitian={isDietitian} />}
+      {user && !hideBottomNav && <BottomNavBar isDietitian={isDietitian} unreadMessages={unread.total} />}
     </>
   );
 }

@@ -120,3 +120,9 @@ export const notifyClient = (clientId: string | undefined, kind: ClientPushKind,
   if (!date) return;
   supabase.functions.invoke('send-push', { body: { clientId, kind, date } }).catch(() => undefined);
 };
+
+/** Yeni mesajı karşı tarafa haber verir. Mesajın içeriği gönderilmez; beklenmez, hata yutulur. */
+export const notifyNewMessage = (recipientId: string | undefined): void => {
+  if (!recipientId) return;
+  supabase.functions.invoke('send-push', { body: { kind: 'message', recipientId } }).catch(() => undefined);
+};
