@@ -1,3 +1,4 @@
+import { disablePush } from '@/lib/pushClient';
 import { useState, useEffect } from 'react';
 import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
@@ -26,6 +27,8 @@ export const useAuth = () => {
   }, []);
 
   const signOut = async () => {
+    // Bu cihazın bildirim aboneliği hesapla birlikte kapanır; sonraki kullanıcıya eski hesabın bildirimi gitmesin
+    await disablePush();
     await supabase.auth.signOut();
   };
 
