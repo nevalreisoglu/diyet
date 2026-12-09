@@ -13,6 +13,7 @@ import { mealTypeLabels, mealTypeIcons, MealType } from '@/types/nutrition';
 import { exportHistoryToExcel } from '@/utils/exportToExcel';
 import { useSubscriptionContext } from '@/contexts/SubscriptionContext';
 import { PremiumGate } from '@/components/PremiumGate';
+import { MyReportsCard } from '@/components/MyReportsCard';
 
 const History = () => {
   const navigate = useNavigate();
@@ -108,6 +109,8 @@ const History = () => {
             <span className="hidden sm:inline">Excel</span>
           </Button>
         </div>
+
+        <MyReportsCard userId={user.id} />
 
         {loading ? (
           <div className="flex items-center justify-center py-12">

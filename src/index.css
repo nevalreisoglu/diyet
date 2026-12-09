@@ -196,3 +196,44 @@
     transform: scale(1);
   }
 }
+
+/* İlerleme raporu yazdırma: sayfanın kalanı gizlenir, yalnızca rapor temiz tek sayfa olarak çıkar */
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+
+  body:has(.print-report-root) > *:not(.print-report-root) {
+    display: none !important;
+  }
+
+  .print-report-root {
+    position: static !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+
+  .print-report-root .no-print {
+    display: none !important;
+  }
+
+  .print-report-root > div {
+    padding: 0 !important;
+  }
+
+  .print-report-root .report-document {
+    max-width: none;
+    padding: 0;
+    border-radius: 0;
+    background: #fff;
+    color: #111;
+    box-shadow: none;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .print-report-root .report-section {
+    break-inside: avoid;
+  }
+}

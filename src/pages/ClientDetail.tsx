@@ -11,6 +11,7 @@ import { ClientInsights } from '@/components/dietitian/ClientInsights';
 import { PlanEditor } from '@/components/dietitian/PlanEditor';
 import { ClientTracking } from '@/components/dietitian/ClientTracking';
 import { ClientMeasurements } from '@/components/dietitian/ClientMeasurements';
+import { ClientReports } from '@/components/dietitian/ClientReports';
 import { ClientMetabolic } from '@/components/dietitian/ClientMetabolic';
 import { todayStr } from '@/lib/dates';
 
@@ -86,12 +87,13 @@ const ClientDetail = () => {
         </div>
 
         <Tabs defaultValue="insights" className="space-y-4">
-          <TabsList className="grid w-full grid-cols-5">
+          <TabsList className="grid w-full h-auto grid-cols-3 sm:grid-cols-6">
             <TabsTrigger value="insights">Tanı</TabsTrigger>
             <TabsTrigger value="plan">Plan</TabsTrigger>
             <TabsTrigger value="tracking">Takip</TabsTrigger>
             <TabsTrigger value="measurements">Ölçümler</TabsTrigger>
             <TabsTrigger value="metabolic">Metabolik</TabsTrigger>
+            <TabsTrigger value="report">Rapor</TabsTrigger>
           </TabsList>
           <TabsContent value="insights">
             <ClientInsights clientId={clientId} />
@@ -104,6 +106,9 @@ const ClientDetail = () => {
           </TabsContent>
           <TabsContent value="measurements">
             <ClientMeasurements clientId={clientId} />
+          </TabsContent>
+          <TabsContent value="report">
+            <ClientReports dietitianId={user.id} clientId={clientId} />
           </TabsContent>
           <TabsContent value="metabolic">
             <ClientMetabolic clientId={clientId} />
