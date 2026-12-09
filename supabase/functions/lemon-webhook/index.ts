@@ -23,7 +23,11 @@ serve(async (req) => {
   try {
     const body = await req.text();
     const signature = req.headers.get('X-Signature');
-    const webhookSecret = Deno.env.get('LEMONSQUEEZY_WEBHOOK_SECRET')!;
+    const webhookSecret = Deno.env.get('LEMONSQUEEZY_WEBHOOK_SECRET');
+    if (!webhookSecret) {
+      console.error('LEMONSQUEEZY_WEBHOOK_SECRET is not configured');
+      return new Response('Webhook secret not configured', { status: 500 });
+    }
 
     if (!await verifySignature(body, signature, webhookSecret)) {
       console.error('Invalid webhook signature');
