@@ -47,12 +47,12 @@ export const useClientBrief = (clientId: string | undefined) => {
     return () => { cancelled = true; };
   }, [clientId]);
 
-  const generate = useCallback(async (insights: Insight[]) => {
+  const generate = useCallback(async (insights: Insight[], about: string[] = []) => {
     if (!clientId) return;
     setGenerating(true);
     try {
       const { data, error } = await supabase.functions.invoke('client-brief', {
-        body: { clientId, insights: insights.map((i) => ({ text: i.text, severity: i.severity })) },
+        body: { clientId, insights: insights.map((i) => ({ text: i.text, severity: i.severity })), about },
       });
       if (error) throw new Error(data?.error || error.message);
       if (!data?.success || !data.brief) throw new Error(data?.error || 'Özet oluşturulamadı');

@@ -20,6 +20,9 @@ import { useExerciseData } from '@/hooks/useExerciseData';
 import { useBodyMeasurements } from '@/hooks/useBodyMeasurements';
 import { useDailyCoach, CoachStats } from '@/hooks/useDailyCoach';
 import { DailyCoachCard } from '@/components/DailyCoachCard';
+import { IntakeDialog } from '@/components/IntakeDialog';
+import { WeeklyCheckinCard } from '@/components/WeeklyCheckinCard';
+import { useMyVoice } from '@/hooks/useClientVoice';
 import { computePlanAdherence } from '@/lib/planAdherence';
 import { MealType, mealLabel, mealTypeLabels } from '@/types/nutrition';
 import { Loader2 } from 'lucide-react';
@@ -53,6 +56,7 @@ const Index = () => {
   const { duration: exerciseMinutes } = useExerciseData(user?.id);
   const { measurements } = useBodyMeasurements(user?.id);
   const coach = useDailyCoach(user?.id);
+  const voice = useMyVoice(user?.id);
 
   const totalCalories = getTotalCalories();
 
@@ -143,6 +147,16 @@ const Index = () => {
           adherence={adherence}
         />
 
+        {/* Haftalık tek soru */}
+        {voice.checkinDue && (
+          <WeeklyCheckinCard
+            question={voice.checkinQuestion}
+            meals={visibleMealTypes.map((m) => ({ type: m, label: mealLabel(m, mealLabels) }))}
+            onSubmit={voice.submitCheckin}
+            onDismiss={voice.dismissCheckin}
+          />
+        )}
+
         {/* AI Daily Coach */}
         <DailyCoachCard
           summary={coach.summary}
@@ -203,6 +217,16 @@ const Index = () => {
         </section>
 
       </main>
+
+      {/* Tanışma formu: diyetisyene bağlandıktan sonra bir kez; kapatmak atlamaktır */}
+      <IntakeDialog
+        open={voice.linked && voice.intakeSeen === false}
+        initial={voice.answers}
+        saving={voice.saving}
+        skipLabel="Şimdi değil"
+        onSave={voice.saveIntake}
+        onSkip={voice.skipIntake}
+      />
 
       {/* Add Food Dialog */}
       <AddFoodDialog

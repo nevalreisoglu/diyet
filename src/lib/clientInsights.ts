@@ -21,7 +21,8 @@ export type InsightKind =
   | 'logging'
   | 'log_times'
   | 'trend'
-  | 'no_plan';
+  | 'no_plan'
+  | 'self_report';
 
 export interface InsightEvidence {
   date: string;
@@ -35,6 +36,8 @@ export interface Insight {
   severity: InsightSeverity;
   /** Cümlenin dayandığı günler */
   evidence: InsightEvidence[];
+  /** Örüntü tek bir öğünle ilgiliyse o öğün */
+  meal?: MealType;
 }
 
 export interface InsightPlanRow {
@@ -200,6 +203,7 @@ const skippedMeal = (withAdherence: DayStat[], labels?: MealLabels): Insight | n
   const rate = worst.missed.length / worst.planned;
   return {
     kind: 'skipped_meal',
+    meal: worst.meal,
     text: `En çok atlanan öğün ${mealLabel(worst.meal, labels)}: planlandığı ${worst.planned} günde ${worst.missed.length} kez hiç işaretlenmedi.`,
     severity: rate >= 0.5 ? 'high' : rate >= 0.25 ? 'medium' : 'low',
     evidence: worst.missed.map((s) => ({ date: s.date, detail: `${mealLabel(worst!.meal, labels)} planlıydı, kayıt yok` })),
@@ -435,6 +439,13 @@ const trend = (withAdherence: DayStat[], today: string): { insight: Insight | nu
   };
 };
 
+// Önem sırası; aynı önemde eklenme sırası korunur
+export const sortInsights = (insights: Insight[]): Insight[] =>
+  insights
+    .map((insight, index) => ({ insight, index }))
+    .sort((a, b) => SEVERITY_ORDER[a.insight.severity] - SEVERITY_ORDER[b.insight.severity] || a.index - b.index)
+    .map((x) => x.insight);
+
 export const computeClientInsights = (input: InsightInput): ClientInsightsResult => {
   const stats = buildStats(input);
   const logging = loggingPattern(stats, input);
@@ -478,15 +489,9 @@ export const computeClientInsights = (input: InsightInput): ClientInsightsResult
   const times = logTimes(stats, input);
   if (times) insights.push(times);
 
-  // Önem sırası; aynı önemde eklenme sırası korunur
-  const sorted = insights
-    .map((insight, index) => ({ insight, index }))
-    .sort((a, b) => SEVERITY_ORDER[a.insight.severity] - SEVERITY_ORDER[b.insight.severity] || a.index - b.index)
-    .map((x) => x.insight);
-
   return {
     status: 'ok',
-    insights: sorted,
+    insights: sortInsights(insights),
     metrics: {
       loggedDays: logging.loggedDays,
       adherenceDays: withAdherence.length,

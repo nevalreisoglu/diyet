@@ -17,6 +17,7 @@ import { DietListEditor } from '@/components/DietListEditor';
 import { MeasurementUploader } from '@/components/MeasurementUploader';
 import { ReminderSettings } from '@/components/ReminderSettings';
 import { MyDietitianCard } from '@/components/MyDietitianCard';
+import { IntakeSettingsCard } from '@/components/IntakeSettingsCard';
 import { useRole } from '@/hooks/useRole';
 import { ACTIVITY_LEVELS, DEFAULT_ACTIVITY_LEVEL, toActivityLevel, type ActivityLevel } from '@/lib/metabolism';
 
@@ -233,6 +234,8 @@ const Settings = () => {
         {!isDietitian && (
           <>
             <MyDietitianCard userId={user.id} />
+
+            <IntakeSettingsCard userId={user.id} />
 
             <DietListEditor userId={user.id} />
 
