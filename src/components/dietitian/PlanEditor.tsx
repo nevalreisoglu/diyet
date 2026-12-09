@@ -9,6 +9,9 @@ import { usePlanDay, PlanItem } from '@/hooks/usePlanDay';
 import { usePlanSuggestions } from '@/hooks/usePlanSuggestions';
 import { addDays, formatDateLong, todayStr } from '@/lib/dates';
 import { MAX_MEAL_OPTIONS, calorieRange, formatRange, splitOptions } from '@/lib/planOptions';
+import { countDaysWithPlan } from '@/hooks/usePlanTemplates';
+import { overwriteWarning } from '@/lib/planTemplates';
+import { PlanTemplateActions } from '@/components/dietitian/PlanTemplateActions';
 
 const mealTypes: MealType[] = ['breakfast', 'snack1', 'lunch', 'snack2', 'dinner', 'snack3'];
 
@@ -116,6 +119,22 @@ export const PlanEditor = ({ dietitianId, clientId, date, onDateChange }: Props)
     await plan.addItems(names.map((name) => ({ meal_type: mealType, name, calories: 0, option_group: group })));
     setDrafts((d) => ({ ...d, [key]: '' }));
     setOpenOptions((o) => (o[mealType] === group ? { ...o, [mealType]: undefined } : o));
+  };
+
+  // Dolu güne kopyalama onaysız yapılmaz: hedef günlerden kaçının üzerine yazılacağı önce sorulur
+  const copyWithConfirm = async (targets: string[]) => {
+    const dates = targets.filter((d) => d !== date);
+    if (dates.length === 0) return;
+    let overwrites: number;
+    try {
+      overwrites = await countDaysWithPlan(clientId, dates);
+    } catch {
+      // Denetlenemiyorsa en kötü durumu varsay
+      overwrites = dates.length;
+    }
+    const warning = overwriteWarning(dates.length, overwrites);
+    if (warning && !window.confirm(warning)) return;
+    await plan.copyTo(dates);
   };
 
   const missingCount = plan.items.filter((i) => !i.calories).length;
@@ -314,12 +333,12 @@ export const PlanEditor = ({ dietitianId, clientId, date, onDateChange }: Props)
 
       {plan.items.length > 0 && (
         <div className="flex flex-wrap gap-2 items-center">
-          <Button variant="outline" size="sm" onClick={() => plan.copyToNextDays(7)} disabled={plan.saving} className="gap-1.5">
+          <Button variant="outline" size="sm" onClick={() => copyWithConfirm(Array.from({ length: 7 }, (_, i) => addDays(date, i + 1)))} disabled={plan.saving} className="gap-1.5">
             <CopyPlus className="h-4 w-4" /> Sonraki 7 güne kopyala
           </Button>
           <div className="flex items-center gap-1">
             <Input type="date" value={copyDate} onChange={(e) => setCopyDate(e.target.value)} className="h-8 w-36" />
-            <Button variant="outline" size="sm" onClick={() => copyDate && plan.copyTo([copyDate])} disabled={plan.saving || !copyDate}>
+            <Button variant="outline" size="sm" onClick={() => copyDate && copyWithConfirm([copyDate])} disabled={plan.saving || !copyDate}>
               Bu güne kopyala
             </Button>
           </div>
@@ -328,6 +347,8 @@ export const PlanEditor = ({ dietitianId, clientId, date, onDateChange }: Props)
           </Button>
         </div>
       )}
+
+      <PlanTemplateActions dietitianId={dietitianId} clientId={clientId} date={date} disabled={plan.saving} onApplied={plan.refetch} />
 
       <Card>
         <CardHeader className="py-3">
