@@ -10,6 +10,7 @@ import { Loader2, Users, KeyRound, Copy, Check, ChevronRight, UserMinus, BellRin
 import { useToast } from '@/hooks/use-toast';
 import { rankClients, riskLabels, RiskLevel } from '@/lib/clientRisk';
 import { todayStr } from '@/lib/dates';
+import { PlanTemplatesCard } from '@/components/dietitian/PlanTemplatesCard';
 import { FoodEquivalentsCard } from '@/components/dietitian/FoodEquivalentsCard';
 
 const riskDot: Record<RiskLevel, string> = { high: 'bg-red-500', medium: 'bg-amber-500', low: 'bg-green-500' };
@@ -170,6 +171,8 @@ const DietitianDashboard = () => {
             )}
           </CardContent>
         </Card>
+        <PlanTemplatesCard dietitianId={user.id} />
+
         <FoodEquivalentsCard clientNames={new Map(clients.map((c) => [c.clientId, c.displayName ?? 'İsimsiz danışan']))} />
       </main>
     </div>

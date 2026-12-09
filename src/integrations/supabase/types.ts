@@ -472,6 +472,83 @@ export type Database = {
         Update: { id?: string; plan_day_id?: string; client_id?: string; meal_type?: string; name?: string; calories?: number; protein?: number | null; carbs?: number | null; fat?: number | null; sort_order?: number; option_group?: number; created_at?: string }
         Relationships: []
       }
+      plan_template_items: {
+        Row: {
+          calories: number
+          carbs: number | null
+          day_offset: number
+          fat: number | null
+          id: string
+          meal_type: string
+          name: string
+          option_group: number
+          protein: number | null
+          sort_order: number
+          template_id: string
+        }
+        Insert: {
+          calories?: number
+          carbs?: number | null
+          day_offset?: number
+          fat?: number | null
+          id?: string
+          meal_type: string
+          name: string
+          option_group?: number
+          protein?: number | null
+          sort_order?: number
+          template_id: string
+        }
+        Update: {
+          calories?: number
+          carbs?: number | null
+          day_offset?: number
+          fat?: number | null
+          id?: string
+          meal_type?: string
+          name?: string
+          option_group?: number
+          protein?: number | null
+          sort_order?: number
+          template_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "plan_template_items_template_id_fkey"
+            columns: ["template_id"]
+            isOneToOne: false
+            referencedRelation: "plan_templates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      plan_templates: {
+        Row: {
+          created_at: string
+          day_count: number
+          dietitian_id: string
+          id: string
+          meal_labels: Json
+          name: string
+        }
+        Insert: {
+          created_at?: string
+          day_count?: number
+          dietitian_id: string
+          id?: string
+          meal_labels?: Json
+          name: string
+        }
+        Update: {
+          created_at?: string
+          day_count?: number
+          dietitian_id?: string
+          id?: string
+          meal_labels?: Json
+          name?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           age: number | null
