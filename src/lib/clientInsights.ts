@@ -67,6 +67,8 @@ export interface InsightInput {
   today: string;
   days: InsightDay[];
   mealLabels?: MealLabels;
+  /** İncelenen gün sayısı (bugünden geriye); varsayılan 28 */
+  windowDays?: number;
   /** Diyetisyenin tanımladığı eşdeğerlikler; verilirse değişimle yenenler de uyum sayılır */
   equivalents?: EquivalenceMap;
   /** Kayıt saatlerinin yerel saate çevrilmesi için; varsayılan Türkiye (UTC+3) */
@@ -117,12 +119,14 @@ interface DayStat {
   adherence: PlanAdherence | null;
 }
 
+const windowOf = (input: InsightInput) => input.windowDays ?? INSIGHT_WINDOW_DAYS;
+
 const logsOf = (day: InsightDay, mealType: MealType) => day.logs.filter((l) => l.meal_type === mealType);
 
 const buildStats = (input: InsightInput): DayStat[] => {
   const byDate = new Map(input.days.map((d) => [d.date, d]));
   const stats: DayStat[] = [];
-  for (let i = INSIGHT_WINDOW_DAYS; i >= 1; i--) {
+  for (let i = windowOf(input); i >= 1; i--) {
     const date = addDays(input.today, -i);
     const day = byDate.get(date) ?? { date, plan: [], logs: [] };
     const hasPlan = day.plan.some((p) => p.meal_type);
@@ -386,7 +390,7 @@ const loggingPattern = (stats: DayStat[], input: InsightInput): { insight: Insig
   const todayDay = input.days.find((d) => d.date === input.today);
   const loggedToday = !!todayDay && (todayDay.logs.length > 0 || !!todayDay.hasOtherLog);
   const lastLogDate = loggedToday ? input.today : [...stats].reverse().find((s) => s.logged)?.date ?? null;
-  const daysSince = lastLogDate ? daysBetween(lastLogDate, input.today) : INSIGHT_WINDOW_DAYS;
+  const daysSince = lastLogDate ? daysBetween(lastLogDate, input.today) : windowOf(input);
   const severity: InsightSeverity = daysSince >= 3 ? 'high'
     : gap >= 4 || loggedDays < 20 ? 'medium'
     : loggedDays >= 25 && gap <= 1 ? 'positive'
@@ -397,7 +401,7 @@ const loggingPattern = (stats: DayStat[], input: InsightInput): { insight: Insig
     gap,
     insight: {
       kind: 'logging',
-      text: `Son ${INSIGHT_WINDOW_DAYS} günün ${loggedDays} gününde kayıt var; ${gap > 0 ? `en uzun kayıtsız aralık ${gap} gün` : 'kayıtsız gün yok'}, son kayıt ${relativeDay(daysSince)}.`,
+      text: `Son ${windowOf(input)} günün ${loggedDays} gününde kayıt var; ${gap > 0 ? `en uzun kayıtsız aralık ${gap} gün` : 'kayıtsız gün yok'}, son kayıt ${relativeDay(daysSince)}.`,
       severity,
       evidence: stats.filter((s) => !s.logged).map((s) => ({ date: s.date, detail: 'kayıt yok' })),
     },
@@ -487,6 +491,17 @@ const trend = (withAdherence: DayStat[], today: string): { insight: Insight | nu
     },
   };
 };
+
+export interface DailyAdherence {
+  date: string;
+  logged: boolean;
+  /** Hem planı hem yemek kaydı olan günde uyum yüzdesi; yoksa null */
+  pct: number | null;
+}
+
+// Dönemin gün gün uyumu (rapor ve grafikler için); bugünü içermez
+export const dailyAdherence = (input: InsightInput): DailyAdherence[] =>
+  buildStats(input).map((s) => ({ date: s.date, logged: s.logged, pct: s.adherence && s.adherence.planned > 0 ? s.adherence.pct : null }));
 
 // Önem sırası; aynı önemde eklenme sırası korunur
 export const sortInsights = (insights: Insight[]): Insight[] =>

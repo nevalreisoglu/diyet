@@ -549,6 +549,48 @@ export type Database = {
         }
         Relationships: []
       }
+      progress_reports: {
+        Row: {
+          client_id: string
+          created_at: string
+          dietitian_id: string
+          dietitian_note: string | null
+          id: string
+          next_goal: string | null
+          period_end: string
+          period_start: string
+          published_at: string | null
+          snapshot: Json
+          updated_at: string
+        }
+        Insert: {
+          client_id: string
+          created_at?: string
+          dietitian_id: string
+          dietitian_note?: string | null
+          id?: string
+          next_goal?: string | null
+          period_end: string
+          period_start: string
+          published_at?: string | null
+          snapshot?: Json
+          updated_at?: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          dietitian_id?: string
+          dietitian_note?: string | null
+          id?: string
+          next_goal?: string | null
+          period_end?: string
+          period_start?: string
+          published_at?: string | null
+          snapshot?: Json
+          updated_at?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           age: number | null

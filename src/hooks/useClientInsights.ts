@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { isMissingColumn, parseLabels } from '@/hooks/usePlanDay';
 import type { CustomFood } from '@/hooks/useCustomFoods';
-import { computeClientInsights, ClientInsightsResult, InsightDay, InsightLogRow, InsightPlanRow, INSIGHT_WINDOW_DAYS } from '@/lib/clientInsights';
+import { computeClientInsights, ClientInsightsResult, InsightDay, InsightInput, InsightLogRow, InsightPlanRow, INSIGHT_WINDOW_DAYS } from '@/lib/clientInsights';
 import { selectTodayGroup } from '@/lib/dayPlan';
 import { buildEquivalenceMap } from '@/lib/planAdherence';
 import { equivalentsFor, fetchFoodEquivalents } from '@/hooks/useFoodEquivalents';
@@ -23,9 +23,10 @@ interface MealRow {
 
 const isMealType = (value: string | null): value is MealType => !!value && value in mealTypeLabels;
 
-// Son 28 günün tamamı altı sorguyla çekilir; gün başına sorgu atılmaz
-export const fetchClientInsights = async (clientId: string, today = todayStr()): Promise<{ result: ClientInsightsResult; mealLabels: MealLabels }> => {
-  const start = addDays(today, -INSIGHT_WINDOW_DAYS);
+// Dönemin tamamı altı sorguyla çekilir; gün başına sorgu atılmaz.
+// Hesabın girdisi: today'den geriye windowDays günün planı ve kayıtları
+export const fetchInsightInput = async (clientId: string, today = todayStr(), windowDays = INSIGHT_WINDOW_DAYS): Promise<InsightInput> => {
+  const start = addDays(today, -windowDays);
   const planQuery = (columns: string) => supabase
     .from('plan_days')
     .select(columns)
@@ -81,7 +82,7 @@ export const fetchClientInsights = async (clientId: string, today = todayStr()):
 
   const own = (ownFoods.data ?? []) as CustomFood[];
   const days: InsightDay[] = [];
-  for (let i = INSIGHT_WINDOW_DAYS; i >= 0; i--) {
+  for (let i = windowDays; i >= 0; i--) {
     const date = addDays(today, -i);
     const dietitianPlan = planByDate.get(date) ?? [];
     // Diyetisyen planı olmayan günde danışanın kendi listesi geçerlidir (danışan ekranıyla aynı kural)
@@ -93,7 +94,12 @@ export const fetchClientInsights = async (clientId: string, today = todayStr()):
     days.push({ date, plan, logs: logsByDate.get(date) ?? [], hasOtherLog: otherLogDates.has(date) });
   }
 
-  return { result: computeClientInsights({ today, days, mealLabels, equivalents: buildEquivalenceMap(equivalentsFor(equivalentRows, clientId)) }), mealLabels };
+  return { today, days, mealLabels, windowDays, equivalents: buildEquivalenceMap(equivalentsFor(equivalentRows, clientId)) };
+};
+
+export const fetchClientInsights = async (clientId: string, today = todayStr()): Promise<{ result: ClientInsightsResult; mealLabels: MealLabels }> => {
+  const input = await fetchInsightInput(clientId, today);
+  return { result: computeClientInsights(input), mealLabels: input.mealLabels ?? {} };
 };
 
 export const useClientInsights = (clientId: string | undefined) => {
