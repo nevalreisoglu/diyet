@@ -242,6 +242,24 @@ export type Database = {
         }
         Relationships: []
       }
+      client_intake: {
+        Row: {
+          answers: Json
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          answers?: Json
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          answers?: Json
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       custom_foods: {
         Row: {
           calories: number
@@ -502,6 +520,36 @@ export type Database = {
           id?: string
           intake_date?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      weekly_checkins: {
+        Row: {
+          created_at: string
+          hardest_meal: string | null
+          id: string
+          note: string | null
+          reason: string | null
+          user_id: string
+          week_start: string
+        }
+        Insert: {
+          created_at?: string
+          hardest_meal?: string | null
+          id?: string
+          note?: string | null
+          reason?: string | null
+          user_id: string
+          week_start: string
+        }
+        Update: {
+          created_at?: string
+          hardest_meal?: string | null
+          id?: string
+          note?: string | null
+          reason?: string | null
+          user_id?: string
+          week_start?: string
         }
         Relationships: []
       }

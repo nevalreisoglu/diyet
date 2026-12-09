@@ -13,6 +13,7 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 
 const MAX_INSIGHTS = 12;
+const MAX_ABOUT = 12;
 const MAX_TEXT = 400;
 const SEVERITY_LABELS: Record<string, string> = { high: 'öncelikli', medium: 'dikkat', low: 'bilgi', positive: 'güçlü yön' };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -98,6 +99,12 @@ serve(async (req) => {
       }));
     if (insights.length === 0) return json({ error: 'Özet için henüz yeterli kayıt yok' }, 400);
 
+    // Danışanın kendi ağzından: tanışma formu ve son haftaların "en zorlandığım öğün" yanıtları (hazır cümleler)
+    const about: string[] = (Array.isArray(body?.about) ? body.about : [])
+      .filter((line: unknown): line is string => typeof line === 'string' && !!line.trim())
+      .slice(0, MAX_ABOUT)
+      .map((line: string) => line.trim().slice(0, MAX_TEXT));
+
     const GEMINI_API_KEY = Deno.env.get('GEMINI_API_KEY');
     if (!GEMINI_API_KEY) return json({ error: 'GEMINI_API_KEY is not configured' }, 500);
 
@@ -122,6 +129,10 @@ ${insights.map((i) => `- [${SEVERITY_LABELS[i.severity]}] ${i.text}`).join('\n')
 Son ölçümler:
 ${measurementLines.map((l) => `- ${l}`).join('\n')}
 
+${about.length > 0 ? `
+Danışanın kendi söyledikleri (tanışma formu ve haftalık yanıtlar):
+${about.map((l) => `- ${l}`).join('\n')}
+` : ''}
 Yanıtını SADECE şu JSON formatında ver:
 {
   "brief": "4-5 cümlelik görüşme öncesi özet",
@@ -132,6 +143,7 @@ Kurallar:
 - Yalnızca yukarıdaki bilgilere dayan; yeni sayı, tanı ya da varsayım üretme
 - Sayıları verildiği gibi kullan, yuvarlama ya da yeniden hesaplama yapma
 - Önce en önemli örüntüyü söyle, bir güçlü yöne de yer ver
+- Danışanın kendi söyledikleri varsa örüntülerle ilişkilendir; söylemediği bir nedeni ona atfetme
 - Sorular açık uçlu olsun, davranışın nedenini anlamaya yönelsin, suçlayıcı olmasın
 - Tıbbi tanı koyma, hastalık ya da ilaçtan söz etme
 - Tam olarak 2 soru yaz`;
@@ -177,7 +189,7 @@ Kurallar:
     const { data: saved, error: saveError } = await supabaseAdmin
       .from('client_briefs')
       .upsert(
-        { dietitian_id: dietitianId, client_id: clientId, brief_date: today, brief, questions, inputs: { insights, measurements: measurementLines } },
+        { dietitian_id: dietitianId, client_id: clientId, brief_date: today, brief, questions, inputs: { insights, about, measurements: measurementLines } },
         { onConflict: 'dietitian_id,client_id,brief_date', ignoreDuplicates: true }
       )
       .select('id, brief, questions, brief_date, created_at')

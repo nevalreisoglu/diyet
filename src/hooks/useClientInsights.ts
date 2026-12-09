@@ -22,7 +22,7 @@ interface MealRow {
 const isMealType = (value: string | null): value is MealType => !!value && value in mealTypeLabels;
 
 // Son 28 günün tamamı beş sorguyla çekilir; gün başına sorgu atılmaz
-export const fetchClientInsights = async (clientId: string, today = todayStr()): Promise<ClientInsightsResult> => {
+export const fetchClientInsights = async (clientId: string, today = todayStr()): Promise<{ result: ClientInsightsResult; mealLabels: MealLabels }> => {
   const start = addDays(today, -INSIGHT_WINDOW_DAYS);
   const planQuery = (columns: string) => supabase
     .from('plan_days')
@@ -90,11 +90,12 @@ export const fetchClientInsights = async (clientId: string, today = todayStr()):
     days.push({ date, plan, logs: logsByDate.get(date) ?? [], hasOtherLog: otherLogDates.has(date) });
   }
 
-  return computeClientInsights({ today, days, mealLabels });
+  return { result: computeClientInsights({ today, days, mealLabels }), mealLabels };
 };
 
 export const useClientInsights = (clientId: string | undefined) => {
   const [result, setResult] = useState<ClientInsightsResult | null>(null);
+  const [mealLabels, setMealLabels] = useState<MealLabels>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
 
@@ -103,7 +104,9 @@ export const useClientInsights = (clientId: string | undefined) => {
     setLoading(true);
     setError(false);
     try {
-      setResult(await fetchClientInsights(clientId));
+      const fetched = await fetchClientInsights(clientId);
+      setResult(fetched.result);
+      setMealLabels(fetched.mealLabels);
     } catch (e) {
       console.error('Client insights error:', e);
       setError(true);
@@ -116,5 +119,5 @@ export const useClientInsights = (clientId: string | undefined) => {
     refetch();
   }, [refetch]);
 
-  return { result, loading, error, refetch };
+  return { result, mealLabels, loading, error, refetch };
 };

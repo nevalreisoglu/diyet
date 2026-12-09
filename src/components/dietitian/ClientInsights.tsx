@@ -1,11 +1,14 @@
-import { useState } from 'react';
-import { ChevronDown, Loader2, RefreshCw, Sparkles } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { ChevronDown, Loader2, RefreshCw, Sparkles, UserRound } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { useClientBrief } from '@/hooks/useClientBrief';
 import { useClientInsights } from '@/hooks/useClientInsights';
-import { Insight, InsightSeverity, INSIGHT_WINDOW_DAYS } from '@/lib/clientInsights';
-import { formatDateLong, todayStr } from '@/lib/dates';
+import { ClientVoice, useClientVoice } from '@/hooks/useClientVoice';
+import { describeCheckin, describeIntake, selfReportInsight, voiceLinesForBrief } from '@/lib/clientVoice';
+import type { MealLabels } from '@/types/nutrition';
+import { Insight, InsightSeverity, INSIGHT_WINDOW_DAYS, sortInsights } from '@/lib/clientInsights';
+import { formatDateLong, formatDateShort, todayStr } from '@/lib/dates';
 
 interface Props {
   clientId: string;
@@ -55,7 +58,7 @@ const InsightCard = ({ insight }: { insight: Insight }) => {
 };
 
 // Görüşme öncesi özet: örüntü cümleleri ve son ölçümlerden yapay zekâyla yazılır, günde en fazla bir kez
-const BriefCard = ({ clientId, insights }: { clientId: string; insights: Insight[] }) => {
+const BriefCard = ({ clientId, insights, about }: { clientId: string; insights: Insight[]; about: string[] }) => {
   const { brief, loading, generating, generate } = useClientBrief(clientId);
   if (loading) return null;
   const isToday = brief?.brief_date === todayStr();
@@ -80,11 +83,11 @@ const BriefCard = ({ clientId, insights }: { clientId: string; insights: Insight
         )}
         {!isToday && (
           <div className="space-y-1.5">
-            <Button size="sm" onClick={() => generate(insights)} disabled={generating} className="gap-2">
+            <Button size="sm" onClick={() => generate(insights, about)} disabled={generating} className="gap-2">
               {generating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
               {brief ? 'Bugünün özetini hazırla' : 'Görüşme özeti hazırla'}
             </Button>
-            <p className="text-[11px] text-muted-foreground">Aşağıdaki örüntülerden ve son ölçümlerden yazılır; günde bir kez üretilir. Yalnızca siz görürsünüz.</p>
+            <p className="text-[11px] text-muted-foreground">Aşağıdaki örüntülerden, danışanın yanıtlarından ve son ölçümlerden yazılır; günde bir kez üretilir. Yalnızca siz görürsünüz.</p>
           </div>
         )}
       </CardContent>
@@ -92,8 +95,59 @@ const BriefCard = ({ clientId, insights }: { clientId: string; insights: Insight
   );
 };
 
+// Danışanın kendi ağzından: tanışma formu yanıtları ve haftalık "en zorlandığım öğün" zaman çizgisi
+const VoiceCard = ({ voice, mealLabels }: { voice: ClientVoice; mealLabels: MealLabels }) => {
+  const about = describeIntake(voice.answers);
+  return (
+    <Card>
+      <CardContent className="pt-4 space-y-4">
+        <div className="space-y-2">
+          <p className="text-xs font-medium text-muted-foreground flex items-center gap-1"><UserRound className="h-3.5 w-3.5" /> Danışan hakkında</p>
+          {about.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              {voice.intakeSeen ? 'Danışan tanışma formunu boş bıraktı.' : 'Danışan tanışma formunu henüz doldurmadı.'}
+            </p>
+          ) : (
+            <dl className="space-y-1.5">
+              {about.map((a) => (
+                <div key={a.id} className="text-sm">
+                  <dt className="inline text-muted-foreground">{a.label}: </dt>
+                  <dd className="inline text-foreground">{a.value}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+        </div>
+        <div className="space-y-2">
+          <p className="text-xs font-medium text-muted-foreground">Haftalık yanıtlar: "En zorlandığın öğün hangisiydi?"</p>
+          {voice.checkins.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Henüz haftalık yanıt yok.</p>
+          ) : (
+            <ul className="space-y-1.5">
+              {voice.checkins.map((c) => (
+                <li key={c.week_start} className="flex items-baseline justify-between gap-3 text-xs">
+                  <span className="text-foreground shrink-0">{formatDateShort(c.week_start)} haftası</span>
+                  <span className={`text-right ${c.hardest_meal ? 'text-foreground' : 'text-muted-foreground'}`}>{describeCheckin(c, mealLabels)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </CardContent>
+    </Card>
+  );
+};
+
 export const ClientInsights = ({ clientId }: Props) => {
-  const { result, loading, error, refetch } = useClientInsights(clientId);
+  const { result, mealLabels, loading, error, refetch } = useClientInsights(clientId);
+  const { voice } = useClientVoice(clientId);
+
+  // Danışanın söylediği ile kayıtların gösterdiği tek cümlede birleştirilir
+  const insights = useMemo(() => {
+    if (!result || result.status !== 'ok') return [];
+    const selfReport = voice ? selfReportInsight(result.insights, voice.checkins, todayStr(), mealLabels) : null;
+    return selfReport ? sortInsights([selfReport, ...result.insights]) : result.insights;
+  }, [result, voice, mealLabels]);
 
   if (loading) {
     return <div className="flex justify-center py-8"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>;
@@ -112,24 +166,32 @@ export const ClientInsights = ({ clientId }: Props) => {
 
   if (result.status === 'insufficient') {
     return (
-      <Card>
-        <CardContent className="pt-6 space-y-1 text-center">
-          <p className="text-sm font-medium text-foreground">Henüz yeterli kayıt yok</p>
-          <p className="text-sm text-muted-foreground">
-            Örüntüler için son {INSIGHT_WINDOW_DAYS} günde en az {result.requiredDays} kayıtlı gün gerekiyor; şu an {result.loggedDays} gün var.
-          </p>
-        </CardContent>
-      </Card>
+      <div className="space-y-3">
+        <Card>
+          <CardContent className="pt-6 space-y-1 text-center">
+            <p className="text-sm font-medium text-foreground">Henüz yeterli kayıt yok</p>
+            <p className="text-sm text-muted-foreground">
+              Örüntüler için son {INSIGHT_WINDOW_DAYS} günde en az {result.requiredDays} kayıtlı gün gerekiyor; şu an {result.loggedDays} gün var.
+            </p>
+          </CardContent>
+        </Card>
+        {voice && <VoiceCard voice={voice} mealLabels={mealLabels} />}
+      </div>
     );
   }
 
   return (
     <div className="space-y-3">
-      <BriefCard clientId={clientId} insights={result.insights} />
+      <BriefCard
+        clientId={clientId}
+        insights={insights}
+        about={voice ? voiceLinesForBrief(voice.answers, voice.checkins, todayStr(), mealLabels) : []}
+      />
       <p className="text-xs text-muted-foreground">
         Son {INSIGHT_WINDOW_DAYS} günün kayıtlarından çıkarıldı. Karta dokununca dayanak günler açılır. Saatler yeme saati değil, kayıt saatidir.
       </p>
-      {result.insights.map((insight) => <InsightCard key={insight.kind} insight={insight} />)}
+      {insights.map((insight) => <InsightCard key={insight.kind} insight={insight} />)}
+      {voice && <VoiceCard voice={voice} mealLabels={mealLabels} />}
     </div>
   );
 };
