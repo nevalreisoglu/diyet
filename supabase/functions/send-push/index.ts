@@ -4,6 +4,7 @@ import { buildPushRequest, parseVapidKeys } from "./webpush.ts";
 
 // Diyetisyen kaynaklı anlık bildirim (Web Push).
 // - { action: 'key' }: abonelik için VAPID açık anahtarını döner (oturum gerekli).
+// - { kind: 'message', recipientId }: aralarında aktif bağ olan iki taraftan biri diğerine "yeni mesaj" bildirimi gönderir.
 // - { clientId, kind: 'plan' | 'note', date }: çağıran, danışanın aktif diyetisyeniyse danışanın
 //   cihazlarına bildirim gönderir. Bildirim metni burada, sabit kalıplardan üretilir; istemciden metin alınmaz.
 // Gizli değişkenler: VAPID_PRIVATE_JWK (zorunlu), VAPID_SUBJECT (isteğe bağlı, "mailto:..." ).
@@ -20,6 +21,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const KINDS = ['plan', 'note'] as const;
 type Kind = typeof KINDS[number];
+
+const PLAN_THROTTLE_SECONDS = 10 * 60;
+// Art arda yazılan mesajlar tek bildirim olur
+const MESSAGE_THROTTLE_SECONDS = 60;
 
 const istanbulToday = () => new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString().split('T')[0];
 
@@ -57,30 +62,64 @@ serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     if (body?.action === 'key') return json({ publicKey: vapid.publicKey });
 
-    const { clientId, kind, date } = body ?? {};
-    if (typeof clientId !== 'string' || !UUID.test(clientId) || !KINDS.includes(kind) || typeof date !== 'string' || !DATE.test(date) || Number.isNaN(Date.parse(`${date}T00:00:00Z`))) {
-      return json({ error: 'Geçersiz istek' }, 400);
-    }
-
-    // Yalnızca danışanın aktif diyetisyeni bildirim gönderebilir
-    const { data: allowed, error: allowedError } = await supabaseClient.rpc('is_dietitian_of', { p_client: clientId });
-    if (allowedError || allowed !== true) return json({ error: 'Forbidden' }, 403);
-
     const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
+    const callerId = authData.user.id;
+
+    let recipientId: string;
+    let message: { title: string; body: string; url: string; tag: string };
+    let topic: string;
+    let throttleSeconds: number;
+
+    if (body?.kind === 'message') {
+      // Yeni mesaj: iki yönde de gider; aralarında aktif bağ olmalı. Mesajın içeriği bildirime konmaz.
+      recipientId = body.recipientId;
+      if (typeof recipientId !== 'string' || !UUID.test(recipientId) || recipientId === callerId) return json({ error: 'Geçersiz istek' }, 400);
+      const { data: links, error: linkError } = await supabaseClient
+        .from('dietitian_clients')
+        .select('dietitian_id, client_id')
+        .eq('status', 'active')
+        .or(`and(dietitian_id.eq.${callerId},client_id.eq.${recipientId}),and(dietitian_id.eq.${recipientId},client_id.eq.${callerId})`)
+        .limit(1);
+      if (linkError || !links || links.length === 0) return json({ error: 'Forbidden' }, 403);
+      if (links[0].dietitian_id === callerId) {
+        message = { title: 'Yeni mesaj', body: 'Diyetisyeniniz size mesaj gönderdi.', url: '/messages', tag: `message-${callerId}` };
+      } else {
+        const { data: profile } = await admin.from('profiles').select('display_name').eq('user_id', callerId).maybeSingle();
+        const name = typeof profile?.display_name === 'string' && profile.display_name.trim() ? profile.display_name.trim().slice(0, 60) : 'Bir danışanınız';
+        message = { title: 'Yeni mesaj', body: `${name} size mesaj gönderdi.`, url: `/dietitian/client/${callerId}?tab=messages`, tag: `message-${callerId}` };
+      }
+      topic = `message:${callerId}`;
+      throttleSeconds = MESSAGE_THROTTLE_SECONDS;
+    } else {
+      const { clientId, kind, date } = body ?? {};
+      if (typeof clientId !== 'string' || !UUID.test(clientId) || !KINDS.includes(kind) || typeof date !== 'string' || !DATE.test(date) || Number.isNaN(Date.parse(`${date}T00:00:00Z`))) {
+        return json({ error: 'Geçersiz istek' }, 400);
+      }
+      // Yalnızca danışanın aktif diyetisyeni plan/not bildirimi gönderebilir
+      const { data: allowed, error: allowedError } = await supabaseClient.rpc('is_dietitian_of', { p_client: clientId });
+      if (allowedError || allowed !== true) return json({ error: 'Forbidden' }, 403);
+      recipientId = clientId;
+      message = buildMessage(kind, date);
+      // Aynı danışana aynı gün için 10 dakikada en fazla bir bildirim
+      topic = `plan:${date}`;
+      throttleSeconds = PLAN_THROTTLE_SECONDS;
+    }
 
     const { data: subscriptions, error: subsError } = await admin
       .from('push_subscriptions')
       .select('id, endpoint, keys')
-      .eq('user_id', clientId);
+      .eq('user_id', recipientId);
     if (subsError) throw subsError;
     if (!subscriptions || subscriptions.length === 0) return json({ sent: 0, reason: 'no_subscription' });
 
-    // Aynı danışana aynı gün için 10 dakikada en fazla bir bildirim
-    const { data: claimed, error: claimError } = await admin.rpc('claim_push_slot', { p_user: clientId, p_topic: `plan:${date}` });
+    let { data: claimed, error: claimError } = await admin.rpc('claim_push_slot_within', { p_user: recipientId, p_topic: topic, p_seconds: throttleSeconds });
+    // Süre parametreli işlev henüz eklenmemiş veritabanında plan bildirimi eski (10 dk) işlevle çalışmaya devam eder
+    if (claimError && body?.kind !== 'message') {
+      ({ data: claimed, error: claimError } = await admin.rpc('claim_push_slot', { p_user: recipientId, p_topic: topic }));
+    }
     if (claimError) throw claimError;
     if (claimed !== true) return json({ sent: 0, reason: 'throttled' });
 
-    const message = buildMessage(kind, date);
     const subject = Deno.env.get('VAPID_SUBJECT') || Deno.env.get('SUPABASE_URL')!;
     let sent = 0;
     const stale: string[] = [];

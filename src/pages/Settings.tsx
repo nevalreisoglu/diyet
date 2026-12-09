@@ -16,6 +16,7 @@ import { UpgradeDialog } from '@/components/UpgradeDialog';
 import { DietListEditor } from '@/components/DietListEditor';
 import { MeasurementUploader } from '@/components/MeasurementUploader';
 import { ReminderSettings } from '@/components/ReminderSettings';
+import { MessageNotificationsCard } from '@/components/dietitian/MessageNotificationsCard';
 import { MyDietitianCard } from '@/components/MyDietitianCard';
 import { IntakeSettingsCard } from '@/components/IntakeSettingsCard';
 import { useRole } from '@/hooks/useRole';
@@ -230,6 +231,8 @@ const Settings = () => {
 
         <UpgradeDialog open={upgradeOpen} onOpenChange={setUpgradeOpen} createCheckout={createCheckout} />
         </>)}
+
+        {isDietitian && <MessageNotificationsCard userId={user.id} />}
 
         {!isDietitian && (
           <>

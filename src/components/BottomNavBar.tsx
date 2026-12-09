@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Home, History, Dna, Settings, BookOpen, X, Users } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { cn } from '@/lib/utils';
+import { badgeText } from '@/lib/messages';
 
 const BUBBLE_KEY = 'diyet_guide_bubble_seen';
 
@@ -21,9 +22,12 @@ const dietitianNavItems = [
 
 interface BottomNavBarProps {
   isDietitian?: boolean;
+  /** Okunmamış mesaj sayısı: danışanda Ayarlar (sohbet oradan açılır), diyetisyende Danışanlar üzerinde gösterilir */
+  unreadMessages?: number;
 }
 
-export const BottomNavBar = ({ isDietitian = false }: BottomNavBarProps) => {
+export const BottomNavBar = ({ isDietitian = false, unreadMessages = 0 }: BottomNavBarProps) => {
+  const badgePath = isDietitian ? '/dietitian' : '/settings';
   const navItems = isDietitian ? dietitianNavItems : clientNavItems;
   const navigate = useNavigate();
   const location = useLocation();
@@ -83,7 +87,10 @@ export const BottomNavBar = ({ isDietitian = false }: BottomNavBarProps) => {
       <nav className="fixed bottom-0 left-0 right-0 z-50 bg-card/95 backdrop-blur-md border-t border-border bottom-nav-safe">
         <div className="flex items-center justify-around px-2 pt-2 pb-1">
           {navItems.map(({ path, icon: Icon, label }) => {
-            const isActive = path === '/dietitian' ? location.pathname.startsWith('/dietitian') : location.pathname === path;
+            const isActive = path === '/dietitian'
+              ? location.pathname.startsWith('/dietitian')
+              : location.pathname === path || (path === '/settings' && location.pathname === '/messages');
+            const showBadge = unreadMessages > 0 && path === badgePath;
             const isGuide = path === '/guide';
             return (
               <button
@@ -99,11 +106,16 @@ export const BottomNavBar = ({ isDietitian = false }: BottomNavBarProps) => {
               >
                 <div
                   className={cn(
-                    'p-1.5 rounded-xl transition-all duration-200',
+                    'relative p-1.5 rounded-xl transition-all duration-200',
                     isActive && 'bg-primary/10'
                   )}
                 >
                   <Icon className={cn('h-5 w-5', isActive && 'stroke-[2.5]')} />
+                  {showBadge && (
+                    <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-destructive text-destructive-foreground text-[10px] font-semibold leading-4 text-center" aria-label={`${unreadMessages} okunmamış mesaj`}>
+                      {badgeText(unreadMessages)}
+                    </span>
+                  )}
                 </div>
                 <span className={cn('text-[10px] font-medium', isActive && 'font-semibold')}>
                   {label}

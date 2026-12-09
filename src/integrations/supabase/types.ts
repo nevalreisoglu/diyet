@@ -549,6 +549,36 @@ export type Database = {
         }
         Relationships: []
       }
+      messages: {
+        Row: {
+          id: string
+          dietitian_id: string
+          client_id: string
+          sender_id: string
+          body: string
+          created_at: string
+          read_at: string | null
+        }
+        Insert: {
+          id?: string
+          dietitian_id: string
+          client_id: string
+          sender_id: string
+          body: string
+          created_at?: string
+          read_at?: string | null
+        }
+        Update: {
+          id?: string
+          dietitian_id?: string
+          client_id?: string
+          sender_id?: string
+          body?: string
+          created_at?: string
+          read_at?: string | null
+        }
+        Relationships: []
+      }
       push_subscriptions: {
         Row: {
           id: string
@@ -731,6 +761,7 @@ export type Database = {
       create_dietitian_invite: { Args: Record<string, never>; Returns: string }
       link_dietitian: { Args: { p_code: string }; Returns: Json }
       is_dietitian_of: { Args: { p_client: string }; Returns: boolean }
+      mark_messages_read: { Args: { p_other: string }; Returns: number }
       save_push_subscription: { Args: { p_endpoint: string; p_keys: Json }; Returns: undefined }
       dietitian_client_overview: {
         Args: { p_today?: string }

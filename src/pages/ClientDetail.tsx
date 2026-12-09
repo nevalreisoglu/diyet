@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Header } from '@/components/Header';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
@@ -12,6 +12,9 @@ import { PlanEditor } from '@/components/dietitian/PlanEditor';
 import { ClientTracking } from '@/components/dietitian/ClientTracking';
 import { ClientMeasurements } from '@/components/dietitian/ClientMeasurements';
 import { ClientReports } from '@/components/dietitian/ClientReports';
+import { Conversation } from '@/components/Conversation';
+import { useUnreadMessages } from '@/hooks/useMessages';
+import { badgeText } from '@/lib/messages';
 import { ClientMetabolic } from '@/components/dietitian/ClientMetabolic';
 import { todayStr } from '@/lib/dates';
 
@@ -23,6 +26,8 @@ interface ClientProfile {
   target_weight_kg: number | null;
 }
 
+const TABS = ['insights', 'plan', 'tracking', 'measurements', 'metabolic', 'report', 'messages'];
+
 const ClientDetail = () => {
   const { clientId } = useParams<{ clientId: string }>();
   const navigate = useNavigate();
@@ -31,6 +36,11 @@ const ClientDetail = () => {
   const [profile, setProfile] = useState<ClientProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [planDate, setPlanDate] = useState(todayStr());
+  // Bildirimden gelindiğinde doğrudan ilgili sekme açılır (?tab=messages)
+  const [searchParams] = useSearchParams();
+  const [tab, setTab] = useState(TABS.includes(searchParams.get('tab') ?? '') ? searchParams.get('tab')! : 'insights');
+  const unread = useUnreadMessages(user?.id);
+  const unreadHere = clientId ? unread.bySender.get(clientId) ?? 0 : 0;
 
   useEffect(() => {
     if (!authLoading && !user) navigate('/auth');
@@ -86,14 +96,22 @@ const ClientDetail = () => {
           </div>
         </div>
 
-        <Tabs defaultValue="insights" className="space-y-4">
-          <TabsList className="grid w-full h-auto grid-cols-3 sm:grid-cols-6">
+        <Tabs value={tab} onValueChange={setTab} className="space-y-4">
+          <TabsList className="grid w-full h-auto grid-cols-4 sm:grid-cols-7">
             <TabsTrigger value="insights">Tanı</TabsTrigger>
             <TabsTrigger value="plan">Plan</TabsTrigger>
             <TabsTrigger value="tracking">Takip</TabsTrigger>
             <TabsTrigger value="measurements">Ölçümler</TabsTrigger>
             <TabsTrigger value="metabolic">Metabolik</TabsTrigger>
             <TabsTrigger value="report">Rapor</TabsTrigger>
+            <TabsTrigger value="messages" className="gap-1.5">
+              Mesajlar
+              {unreadHere > 0 && tab !== 'messages' && (
+                <span className="min-w-[16px] h-4 px-1 rounded-full bg-destructive text-destructive-foreground text-[10px] font-semibold leading-4 text-center" aria-label={`${unreadHere} okunmamış mesaj`}>
+                  {badgeText(unreadHere)}
+                </span>
+              )}
+            </TabsTrigger>
           </TabsList>
           <TabsContent value="insights">
             <ClientInsights clientId={clientId} />
@@ -109,6 +127,15 @@ const ClientDetail = () => {
           </TabsContent>
           <TabsContent value="report">
             <ClientReports dietitianId={user.id} clientId={clientId} />
+          </TabsContent>
+          <TabsContent value="messages">
+            <Conversation
+              me={user.id}
+              dietitianId={user.id}
+              clientId={clientId}
+              emptyText="Henüz mesaj yok. Danışanınıza ilk mesajı siz yazabilirsiniz."
+              className="h-[calc(100dvh-20rem)] min-h-[320px]"
+            />
           </TabsContent>
           <TabsContent value="metabolic">
             <ClientMetabolic clientId={clientId} />
