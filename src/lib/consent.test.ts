@@ -1,65 +1,88 @@
 import { describe, expect, it } from 'vitest';
-import { consentDate, ConsentRow, hasConsent, missingConsents, requiredConsents, resolveConsentStatus } from './consent';
+import { ConsentRow, consentSince, consentState, latestConsent, photosAllowed, resolveConsentStatus } from './consent';
+import { buildKvkkConsent, buildKvkkNotice, KVKK_GENERIC_VARS, kvkkVarsFor } from '@/content/kvkk';
 
-const V = '2026-12-1';
-const row = (kind: string, version = V, withdrawn: string | null = null, at = '2026-12-09T10:00:00Z'): ConsentRow => ({ kind, version, accepted_at: at, withdrawn_at: withdrawn });
+const V = '1.0';
+const row = (at: string, over: Partial<ConsentRow> = {}): ConsentRow => ({
+  text_version: V, consent_processing: true, consent_transfer: true, consent_photos: false, accepted_at: at, withdrawn_at: null, ...over,
+});
 
-describe('requiredConsents', () => {
-  it('danışandan aydınlatma ve açık rıza, diyetisyenden yalnızca aydınlatma istenir', () => {
-    expect(requiredConsents('client')).toEqual(['notice', 'explicit']);
-    expect(requiredConsents('dietitian')).toEqual(['notice']);
+describe('consentState', () => {
+  it('hiç onay yoksa rıza yoktur', () => {
+    expect(consentState([], V)).toBe('none');
+  });
+  it('güncel versiyona verilmiş onay geçerlidir', () => {
+    expect(consentState([row('2026-12-10T10:00:00Z')], V)).toBe('valid');
+  });
+  it('metin versiyonu değişince yeniden onay gerekir', () => {
+    expect(consentState([row('2026-12-10T10:00:00Z', { text_version: '0.9' })], V)).toBe('outdated');
+    expect(consentState([row('2026-12-10T10:00:00Z', { text_version: '0.9' }), row('2026-12-11T10:00:00Z')], V)).toBe('valid');
+  });
+  it('geri alınan rıza hesabı kilitler', () => {
+    expect(consentState([row('2026-12-10T10:00:00Z', { withdrawn_at: '2026-12-12T10:00:00Z' })], V)).toBe('withdrawn');
   });
 });
 
-describe('missingConsents', () => {
-  it('hiç onay yoksa hepsi eksiktir', () => {
-    expect(missingConsents([], 'client', V)).toEqual(['notice', 'explicit']);
+describe('fotoğraf rızası', () => {
+  it('en son satır geçerlidir: açılıp kapatılabilir', () => {
+    const rows = [row('2026-12-10T10:00:00Z'), row('2026-12-11T10:00:00Z', { consent_photos: true })];
+    expect(photosAllowed(rows, V)).toBe(true);
+    expect(photosAllowed([...rows, row('2026-12-12T10:00:00Z')], V)).toBe(false);
+    expect(latestConsent(rows)?.accepted_at).toBe('2026-12-11T10:00:00Z');
   });
-  it('ikisi de verilmişse eksik yoktur', () => {
-    expect(missingConsents([row('notice'), row('explicit')], 'client', V)).toEqual([]);
-  });
-  it('yalnızca aydınlatma onaylanmışsa danışanda açık rıza eksiktir, diyetisyende eksik yoktur', () => {
-    expect(missingConsents([row('notice')], 'client', V)).toEqual(['explicit']);
-    expect(missingConsents([row('notice')], 'dietitian', V)).toEqual([]);
-  });
-  it('eski sürüme verilen onay yeni sürüm için sayılmaz', () => {
-    expect(missingConsents([row('notice', '2026-01-1'), row('explicit', '2026-01-1')], 'client', V)).toEqual(['notice', 'explicit']);
-  });
-  it('geri alınan rıza sayılmaz; sonradan yeniden verilirse sayılır', () => {
-    const withdrawn = row('explicit', V, '2026-12-10T08:00:00Z');
-    expect(missingConsents([row('notice'), withdrawn], 'client', V)).toEqual(['explicit']);
-    expect(missingConsents([row('notice'), withdrawn, row('explicit', V, null, '2026-12-11T08:00:00Z')], 'client', V)).toEqual([]);
+  it('geçerli rıza yoksa fotoğraf rızası da yoktur', () => {
+    expect(photosAllowed([row('2026-12-10T10:00:00Z', { consent_photos: true, text_version: '0.9' })], V)).toBe(false);
+    expect(photosAllowed([row('2026-12-10T10:00:00Z', { consent_photos: true, withdrawn_at: '2026-12-11T10:00:00Z' })], V)).toBe(false);
   });
 });
 
-describe('hasConsent / consentDate', () => {
-  it('geçerli onayın en son tarihini verir', () => {
-    const rows = [row('explicit', V, '2026-12-10T00:00:00Z', '2026-12-09T00:00:00Z'), row('explicit', V, null, '2026-12-11T00:00:00Z')];
-    expect(hasConsent(rows, 'explicit', V)).toBe(true);
-    expect(consentDate(rows, 'explicit', V)).toBe('2026-12-11T00:00:00Z');
-    expect(consentDate(rows, 'notice', V)).toBeNull();
+describe('consentSince', () => {
+  it('zorunlu rızalar ilk onay tarihini, fotoğraf rızası son değişiklik tarihini gösterir', () => {
+    const rows = [
+      row('2026-12-10T10:00:00Z', { consent_photos: true }),
+      row('2026-12-11T10:00:00Z'),
+      row('2026-12-12T10:00:00Z', { consent_photos: true }),
+      row('2026-12-13T10:00:00Z', { consent_photos: true }),
+    ];
+    expect(consentSince(rows, V, 'consent_processing')).toBe('2026-12-10T10:00:00Z');
+    expect(consentSince(rows, V, 'consent_photos')).toBe('2026-12-12T10:00:00Z');
+    expect(consentSince([], V, 'consent_processing')).toBeNull();
   });
 });
 
 describe('resolveConsentStatus', () => {
-  const base = { published: true, tableAvailable: true, fetched: true, fetchFailed: false, cachedOk: false, missing: [] as ('notice' | 'explicit')[] };
-  it('metinler taslakken kimse engellenmez', () => {
-    expect(resolveConsentStatus({ ...base, published: false, missing: ['notice', 'explicit'] })).toBe('ok');
+  const base = { ready: true, tableAvailable: true, fetched: true, fetchFailed: false, cachedOk: false, state: 'valid' as const };
+  it('sabitler doldurulmadıysa ya da tablo yoksa kimse engellenmez', () => {
+    expect(resolveConsentStatus({ ...base, ready: false, state: 'none' })).toBe('ok');
+    expect(resolveConsentStatus({ ...base, tableAvailable: false, state: 'none' })).toBe('ok');
   });
-  it('tablo henüz yokken kimse engellenmez', () => {
-    expect(resolveConsentStatus({ ...base, tableAvailable: false, missing: ['explicit'] })).toBe('ok');
+  it('rıza yoksa ya da eskiyse rıza akışı gerekir', () => {
+    expect(resolveConsentStatus({ ...base, state: 'none' })).toBe('needed');
+    expect(resolveConsentStatus({ ...base, state: 'outdated' })).toBe('needed');
   });
-  it('eksik onay varsa onay ekranı gerekir', () => {
-    expect(resolveConsentStatus({ ...base, missing: ['explicit'] })).toBe('needed');
-  });
-  it('onaylar tamamsa geçer', () => {
+  it('geçerli rıza geçer, geri alınmış rıza kilitler', () => {
     expect(resolveConsentStatus(base)).toBe('ok');
+    expect(resolveConsentStatus({ ...base, state: 'withdrawn' })).toBe('locked');
   });
   it('yüklenirken önbellekte onay varsa beklemeden geçer, yoksa bekler', () => {
     expect(resolveConsentStatus({ ...base, fetched: false, cachedOk: true })).toBe('ok');
     expect(resolveConsentStatus({ ...base, fetched: false })).toBe('loading');
   });
   it('sunucuya ulaşılamazsa kullanıcı kilitlenmez', () => {
-    expect(resolveConsentStatus({ ...base, fetched: false, fetchFailed: true })).toBe('ok');
+    expect(resolveConsentStatus({ ...base, fetched: false, fetchFailed: true, state: 'none' })).toBe('ok');
+  });
+});
+
+describe('metinler', () => {
+  it('diyetisyen bilgisi metne basılır; bilinmiyorsa genel ifade kullanılır', () => {
+    const text = JSON.stringify(buildKvkkNotice(kvkkVarsFor({ displayName: 'Dyt. Deniz', contactInfo: 'deniz@example.com' })));
+    expect(text).toContain('diyetisyeninizdir: Dyt. Deniz (deniz@example.com).');
+    const generic = JSON.stringify(buildKvkkNotice(kvkkVarsFor(null)));
+    expect(generic).toContain(KVKK_GENERIC_VARS.diyetisyenAd);
+    expect(generic).not.toContain('{{');
+  });
+  it('açık rıza beyanında iki zorunlu, bir isteğe bağlı onay vardır', () => {
+    const consent = buildKvkkConsent();
+    expect(consent.items.map((i) => [i.key, i.required])).toEqual([['processing', true], ['transfer', true], ['photos', false]]);
   });
 });

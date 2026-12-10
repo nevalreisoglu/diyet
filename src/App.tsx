@@ -14,8 +14,13 @@ import History from "./pages/History";
 import Settings from "./pages/Settings";
 import Messages from "./pages/Messages";
 import Kvkk from "./pages/Kvkk";
-import { ConsentGate } from "./components/ConsentGate";
+import { ConsentGate, ConsentLocked } from "./components/ConsentGate";
 import { useConsent } from "./hooks/useConsent";
+import { useMyDietitian } from "./hooks/useDietitianLink";
+import { ConsentProvider } from "./contexts/ConsentContext";
+import { CONSENT_DECLINED_MESSAGE, kvkkVarsFor } from "./content/kvkk";
+import { KVKK_CONFIG, KVKK_READY } from "./config/kvkk";
+import { toast } from "./hooks/use-toast";
 import { useUnreadMessages } from "./hooks/useMessages";
 import Install from "./pages/Install";
 import MetabolicTwin from "./pages/MetabolicTwin";
@@ -60,14 +65,17 @@ function AppContent() {
   const { role, isDietitian } = useRole(user?.id);
   const location = useLocation();
   const consent = useConsent(user?.id, role);
-  const unread = useUnreadMessages(user?.id);
+  const { dietitian } = useMyDietitian(user?.id);
+  // Geçerli rıza yokken mesaj tablosu da sorgulanmaz
+  const unread = useUnreadMessages(consent.status === 'ok' && (!KVKK_READY || role !== null) ? user?.id : undefined);
 
   // Auth sayfasında ve 404'te bottom nav gösterme
   const hideBottomNav = location.pathname === '/auth' || location.pathname === '/install' || location.pathname === '/reset-password' || location.pathname === '/kvkk';
 
-  // KVKK: onay verilmeden uygulama kullanılamaz. Metin sayfası ve giriş ekranları açık kalır.
+  // KVKK: geçerli açık rızası olmayan danışan hiçbir veri ekranına geçemez. Metin sayfası ve giriş ekranları açık kalır.
   const consentExempt = ['/kvkk', '/auth', '/reset-password'].includes(location.pathname);
-  if (user && !consentExempt && consent.status === 'loading') {
+  // Hesap türü bilinene kadar da beklenir: danışan, rıza durumu belli olmadan hiçbir ekranı görmez
+  if (user && !consentExempt && (consent.status === 'loading' || (KVKK_READY && role === null))) {
     return (
       <div className="min-h-screen bg-background gradient-hero flex items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -75,11 +83,18 @@ function AppContent() {
     );
   }
   if (user && !consentExempt && consent.status === 'needed') {
-    return <ConsentGate required={consent.required} working={consent.working} onAccept={consent.accept} onSignOut={signOut} />;
+    const decline = async () => {
+      await signOut();
+      toast({ title: 'Rıza verilmedi', description: CONSENT_DECLINED_MESSAGE });
+    };
+    return <ConsentGate vars={kvkkVarsFor(dietitian)} working={consent.working} onAccept={consent.accept} onDecline={decline} />;
+  }
+  if (user && !consentExempt && consent.status === 'locked') {
+    return <ConsentLocked contactEmail={KVKK_CONFIG.iletisimEposta} onSignOut={signOut} />;
   }
 
   return (
-    <>
+    <ConsentProvider value={consent}>
       {PAYMENTS_ENABLED && <TestModeBanner />}
       <IOSInstallBanner />
       {user && !isDietitian && <RemindersScheduler userId={user.id} />}
@@ -100,7 +115,7 @@ function AppContent() {
         <Route path="*" element={<NotFound />} />
       </Routes>
       {user && !hideBottomNav && <BottomNavBar isDietitian={isDietitian} unreadMessages={unread.total} />}
-    </>
+    </ConsentProvider>
   );
 }
 

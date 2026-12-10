@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { FreeTextWarning } from '@/components/KvkkText';
 import { Loader2, Send } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -93,6 +94,7 @@ export const Conversation = ({ me, dietitianId, clientId, emptyText, className }
           {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
         </Button>
       </form>
+      {me === clientId && <FreeTextWarning className="px-2 pb-2" />}
     </div>
   );
 };

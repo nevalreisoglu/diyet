@@ -6,7 +6,7 @@ import { useRole } from '@/hooks/useRole';
 import { useDietitianClients } from '@/hooks/useDietitianLink';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Loader2, Users, KeyRound, Copy, Check, ChevronRight, UserMinus, BellRing } from 'lucide-react';
+import { Loader2, Users, KeyRound, Copy, Check, ChevronRight, UserMinus, BellRing, ShieldAlert } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { rankClients, riskLabels, RiskLevel } from '@/lib/clientRisk';
 import { useUnreadMessages } from '@/hooks/useMessages';
@@ -14,6 +14,9 @@ import { badgeText } from '@/lib/messages';
 import { todayStr } from '@/lib/dates';
 import { PlanTemplatesCard } from '@/components/dietitian/PlanTemplatesCard';
 import { FoodEquivalentsCard } from '@/components/dietitian/FoodEquivalentsCard';
+import { KvkkFooterLink } from '@/components/KvkkFooterLink';
+import { consentSummaryText, formatConsentDate, useClientConsents } from '@/hooks/useClientConsents';
+import { KVKK_VERSION } from '@/config/kvkk';
 
 const riskDot: Record<RiskLevel, string> = { high: 'bg-red-500', medium: 'bg-amber-500', low: 'bg-green-500' };
 
@@ -24,6 +27,7 @@ const DietitianDashboard = () => {
   const { clients, riskAvailable, inviteCode, loading, createInvite, removeClient } = useDietitianClients(user?.id);
   const ranked = useMemo(() => rankClients(clients, todayStr()), [clients]);
   const unread = useUnreadMessages(user?.id);
+  const consents = useClientConsents(isDietitian ? user?.id : undefined, KVKK_VERSION);
   const needsAttention = ranked.filter((r) => r.risk.level === 'high');
   const [copied, setCopied] = useState(false);
   const { toast } = useToast();
@@ -86,6 +90,20 @@ const DietitianDashboard = () => {
             )}
           </CardContent>
         </Card>
+
+        {consents.withdrawals.length > 0 && (
+          <Card className="border-amber-500/40" data-consent-withdrawals>
+            <CardContent className="flex items-start gap-3 pt-6">
+              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+              <div className="space-y-1 text-sm">
+                {consents.withdrawals.map((at) => (
+                  <p key={at} className="text-foreground">Bir danışanınız rızasını geri aldı. <span className="text-muted-foreground">({formatConsentDate(at)})</span></p>
+                ))}
+                <p className="text-xs text-muted-foreground">Danışanın uygulamadaki verileri silindi ve bağlantınız kaldırıldı.</p>
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
         {riskAvailable && !loading && clients.length > 0 && (
           <Card className={needsAttention.length > 0 ? 'border-red-500/40' : 'border-green-500/40'}>
@@ -153,6 +171,9 @@ const DietitianDashboard = () => {
                               {c.targetCalories ? ` · hedef ${c.targetCalories} kcal` : ''}
                             </p>
                           )}
+                          {consents.available && (
+                            <p className="text-xs text-muted-foreground truncate" data-consent-status>{consentSummaryText(consents.byClient.get(c.clientId))}</p>
+                          )}
                         </div>
                       </div>
                       <span className="flex items-center gap-1.5 shrink-0">
@@ -184,6 +205,8 @@ const DietitianDashboard = () => {
         <PlanTemplatesCard dietitianId={user.id} />
 
         <FoodEquivalentsCard clientNames={new Map(clients.map((c) => [c.clientId, c.displayName ?? 'İsimsiz danışan']))} />
+
+        <KvkkFooterLink />
       </main>
     </div>
   );

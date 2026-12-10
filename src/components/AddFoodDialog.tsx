@@ -13,6 +13,7 @@ import { VoiceFoodInput } from '@/components/VoiceFoodInput';
 import { useFrequentFoods } from '@/hooks/useFrequentFoods';
 import { useSubscriptionContext } from '@/contexts/SubscriptionContext';
 import { PremiumGate } from '@/components/PremiumGate';
+import { usePhotosAllowed } from '@/contexts/ConsentContext';
 
 interface AddFoodDialogProps {
   open: boolean;
@@ -57,6 +58,8 @@ export const AddFoodDialog = ({
   const { toast } = useToast();
   const { foods: frequentFoods, loading: loadingFrequent } = useFrequentFoods(userId, open ? mealType : null);
   const { isPremium, createCheckout } = useSubscriptionContext();
+  // KVKK: fotoğraf rızası yoksa fotoğraf yükleme alanı hiç gösterilmez
+  const photosAllowed = usePhotosAllowed();
 
   useEffect(() => {
     if (!open) {
@@ -185,16 +188,18 @@ export const AddFoodDialog = ({
                 className="pl-9 bg-background border-input"
               />
             </div>
-            <Button
-              type="button"
-              variant={mode === 'photo' ? 'default' : 'outline'}
-              size="icon"
-              onClick={() => toggleMode('photo')}
-              title="Fotoğraftan tanı"
-              aria-label="Fotoğraftan tanı"
-            >
-              {isPremium ? <Camera className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
-            </Button>
+            {photosAllowed && (
+              <Button
+                type="button"
+                variant={mode === 'photo' ? 'default' : 'outline'}
+                size="icon"
+                onClick={() => toggleMode('photo')}
+                title="Fotoğraftan tanı"
+                aria-label="Fotoğraftan tanı"
+              >
+                {isPremium ? <Camera className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
+              </Button>
+            )}
             <Button
               type="button"
               variant={mode === 'voice' ? 'default' : 'outline'}
@@ -226,7 +231,7 @@ export const AddFoodDialog = ({
             />
           )}
 
-          {mode === 'photo' && (
+          {mode === 'photo' && photosAllowed && (
             <PremiumGate
               isPremium={isPremium}
               createCheckout={createCheckout}

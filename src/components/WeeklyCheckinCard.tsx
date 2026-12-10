@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { FreeTextWarning } from '@/components/KvkkText';
 import { CHECKIN_REASONS, CheckinReason, HardestMeal, MAX_CHECKIN_NOTE, NO_HARD_MEAL } from '@/lib/clientVoice';
 import { MealType } from '@/types/nutrition';
 
@@ -55,6 +56,7 @@ export const WeeklyCheckinCard = ({ question, meals, onSubmit, onDismiss }: Prop
               <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Kısa not (isteğe bağlı)" maxLength={MAX_CHECKIN_NOTE} aria-label="Kısa not" />
               <Button type="button" onClick={() => onSubmit(meal, reason, note)}>Gönder</Button>
             </div>
+            <FreeTextWarning />
           </div>
         )}
       </CardContent>

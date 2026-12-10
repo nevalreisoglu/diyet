@@ -8,6 +8,8 @@ export interface LinkedDietitian {
   linkId: string;
   dietitianId: string;
   displayName: string | null;
+  /** Diyetisyenin aydınlatma metninde gösterilen iletişim bilgisi (e-posta ya da telefon) */
+  contactInfo: string | null;
 }
 
 // Danışan tarafı: bağlı diyetisyen, kodla bağlanma ve bağı koparma
@@ -30,12 +32,16 @@ export const useMyDietitian = (userId: string | undefined) => {
         setDietitian(null);
         return;
       }
-      const { data: profile } = await supabase
+      const withContact = await supabase
         .from('profiles')
-        .select('display_name')
+        .select('display_name, contact_info')
         .eq('user_id', link.dietitian_id)
         .maybeSingle();
-      setDietitian({ linkId: link.id, dietitianId: link.dietitian_id, displayName: profile?.display_name ?? null });
+      // contact_info sütunu henüz eklenmemiş veritabanında yalnızca ad okunur
+      const profile: { display_name: string | null; contact_info?: string | null } | null = withContact.error
+        ? (await supabase.from('profiles').select('display_name').eq('user_id', link.dietitian_id).maybeSingle()).data
+        : withContact.data;
+      setDietitian({ linkId: link.id, dietitianId: link.dietitian_id, displayName: profile?.display_name ?? null, contactInfo: profile?.contact_info ?? null });
     } catch (error) {
       console.error('Error fetching dietitian link:', error);
     } finally {
