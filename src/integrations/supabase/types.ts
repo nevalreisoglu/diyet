@@ -648,6 +648,7 @@ export type Database = {
       profiles: {
         Row: {
           age: number | null
+          contact_info: string | null
           created_at: string
           current_weight_kg: number | null
           display_name: string | null
@@ -665,6 +666,7 @@ export type Database = {
         }
         Insert: {
           age?: number | null
+          contact_info?: string | null
           created_at?: string
           current_weight_kg?: number | null
           display_name?: string | null
@@ -682,6 +684,7 @@ export type Database = {
         }
         Update: {
           age?: number | null
+          contact_info?: string | null
           created_at?: string
           current_weight_kg?: number | null
           display_name?: string | null
@@ -696,6 +699,42 @@ export type Database = {
           updated_at?: string
           user_id?: string
           weight_goal_weeks?: number | null
+        }
+        Relationships: []
+      }
+      consents: {
+        Row: {
+          id: string
+          client_id: string
+          dietitian_id: string | null
+          text_version: string
+          consent_processing: boolean
+          consent_transfer: boolean
+          consent_photos: boolean
+          accepted_at: string
+          withdrawn_at: string | null
+        }
+        Insert: {
+          id?: string
+          client_id: string
+          dietitian_id?: string | null
+          text_version: string
+          consent_processing: boolean
+          consent_transfer: boolean
+          consent_photos?: boolean
+          accepted_at?: string
+          withdrawn_at?: string | null
+        }
+        Update: {
+          id?: string
+          client_id?: string
+          dietitian_id?: string | null
+          text_version?: string
+          consent_processing?: boolean
+          consent_transfer?: boolean
+          consent_photos?: boolean
+          accepted_at?: string
+          withdrawn_at?: string | null
         }
         Relationships: []
       }
@@ -790,6 +829,7 @@ export type Database = {
       is_dietitian_of: { Args: { p_client: string }; Returns: boolean }
       mark_messages_read: { Args: { p_other: string }; Returns: number }
       withdraw_explicit_consent: { Args: Record<string, never>; Returns: number }
+      withdraw_consent_and_delete_data: { Args: Record<string, never>; Returns: number }
       save_push_subscription: { Args: { p_endpoint: string; p_keys: Json }; Returns: undefined }
       dietitian_client_overview: {
         Args: { p_today?: string }

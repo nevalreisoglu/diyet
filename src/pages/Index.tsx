@@ -27,6 +27,7 @@ import { useFoodEquivalents } from '@/hooks/useFoodEquivalents';
 import { computePlanAdherence } from '@/lib/planAdherence';
 import { MealType, mealLabel, mealTypeLabels } from '@/types/nutrition';
 import { Loader2 } from 'lucide-react';
+import { KvkkFooterLink } from '@/components/KvkkFooterLink';
 
 const mealTypes: MealType[] = ['breakfast', 'lunch', 'dinner', 'snack1', 'snack2', 'snack3'];
 
@@ -221,6 +222,7 @@ const Index = () => {
           </div>
         </section>
 
+        <KvkkFooterLink className="pt-2" />
       </main>
 
       {/* Tanışma formu: diyetisyene bağlandıktan sonra bir kez; kapatmak atlamaktır */}

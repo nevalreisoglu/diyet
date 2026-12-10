@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Leaf, Mail, Lock, User } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { KvkkFooterLink } from '@/components/KvkkFooterLink';
 
 const Auth = () => {
   // Tanıtım sayfasındaki düğmeler kayıt formunu (ve diyetisyen seçimini) hazır açar
@@ -245,7 +246,7 @@ const Auth = () => {
               {!isLogin && (
                 <div className="space-y-2">
                   <Label htmlFor="displayName" className="text-foreground">
-                    Ad Soyad
+                    {role === 'dietitian' ? 'Ad Soyad' : 'Takma ad'}
                   </Label>
                   <div className="relative">
                     <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -254,10 +255,13 @@ const Auth = () => {
                       type="text"
                       value={displayName}
                       onChange={(e) => setDisplayName(e.target.value)}
-                      placeholder="Adınız Soyadınız"
+                      placeholder={role === 'dietitian' ? 'Adınız Soyadınız' : 'Takma adınız'}
                       className="pl-10 bg-background border-input"
                     />
                   </div>
+                  {role !== 'dietitian' && (
+                    <p className="text-xs text-muted-foreground">Gerçek adınızı yazmayın; diyetisyeniniz sizi bu takma adla görür.</p>
+                  )}
                 </div>
               )}
 
@@ -316,12 +320,6 @@ const Auth = () => {
               >
                 {loading ? 'Yükleniyor...' : isLogin ? 'Giriş Yap' : 'Kayıt Ol'}
               </Button>
-              {!isLogin && (
-                <p className="text-center text-xs text-muted-foreground">
-                  Kişisel verilerinizin nasıl işlendiğini{' '}
-                  <Link to="/kvkk" className="underline hover:text-foreground">Aydınlatma Metni</Link>'nden okuyabilirsiniz.
-                </p>
-              )}
             </form>
           )}
 
@@ -346,6 +344,8 @@ const Auth = () => {
               </button>
             )}
           </div>
+
+          <KvkkFooterLink className="mt-4" />
         </div>
       </div>
     </div>

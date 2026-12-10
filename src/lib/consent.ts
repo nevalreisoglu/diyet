@@ -1,53 +1,76 @@
-// KVKK onayının saf mantığı: kimden ne istenir, geçerli onay var mı.
-
-export type ConsentRole = 'client' | 'dietitian';
-export type ConsentKind = 'notice' | 'explicit';
+// KVKK açık rızasının saf mantığı: geçerli rıza var mı, hesap kilitli mi, fotoğraf rızası açık mı.
+// Her onay ayrı bir satırdır; en son satır güncel durumu gösterir. Geri alınan rıza hesabı kilitler.
 
 export interface ConsentRow {
-  kind: string;
-  version: string;
+  text_version: string;
+  consent_processing: boolean;
+  consent_transfer: boolean;
+  consent_photos: boolean;
   accepted_at: string;
   withdrawn_at: string | null;
 }
 
+export type ConsentState =
+  /** Hiç onay yok */
+  | 'none'
+  /** Onay var ama eski metin versiyonuna verilmiş */
+  | 'outdated'
+  /** Güncel versiyona verilmiş, geri alınmamış onay */
+  | 'valid'
+  /** Rıza geri alındı: hesap kilitli */
+  | 'withdrawn';
+
+export const latestConsent = <T extends ConsentRow>(rows: T[]): T | null =>
+  rows.reduce<T | null>((latest, row) => (!latest || row.accepted_at > latest.accepted_at ? row : latest), null);
+
+export const consentState = (rows: ConsentRow[], version: string): ConsentState => {
+  if (rows.some((r) => r.withdrawn_at !== null)) return 'withdrawn';
+  const latest = latestConsent(rows);
+  if (!latest) return 'none';
+  if (latest.text_version !== version) return 'outdated';
+  return latest.consent_processing && latest.consent_transfer ? 'valid' : 'none';
+};
+
+/** Geçerli rıza içinde fotoğraf rızası açık mı */
+export const photosAllowed = (rows: ConsentRow[], version: string): boolean =>
+  consentState(rows, version) === 'valid' && latestConsent(rows)?.consent_photos === true;
+
+export type ConsentField = 'consent_processing' | 'consent_transfer' | 'consent_photos';
+
 /**
- * Danışanın sağlık verisi işlendiği için aydınlatma + açık rıza gerekir.
- * Diyetisyenin kendi sağlık verisi işlenmez; yalnızca aydınlatma metnini okuduğunu onaylar.
+ * Bir rızanın bugünkü değerini aldığı tarih: güncel versiyondaki satırlarda,
+ * değerin kesintisiz olarak şimdiki haliyle kaldığı en eski onay. Geçerli rıza yoksa null.
  */
-export const requiredConsents = (role: ConsentRole): ConsentKind[] =>
-  role === 'client' ? ['notice', 'explicit'] : ['notice'];
+export const consentSince = (rows: ConsentRow[], version: string, field: ConsentField): string | null => {
+  if (consentState(rows, version) !== 'valid') return null;
+  const current = rows.filter((r) => r.text_version === version).sort((a, b) => (a.accepted_at < b.accepted_at ? 1 : -1));
+  const value = current[0][field];
+  let since = current[0].accepted_at;
+  for (const row of current) {
+    if (row[field] !== value) break;
+    since = row.accepted_at;
+  }
+  return since;
+};
 
-const isActive = (row: ConsentRow, kind: ConsentKind, version: string) =>
-  row.kind === kind && row.version === version && row.withdrawn_at === null;
-
-export const hasConsent = (rows: ConsentRow[], kind: ConsentKind, version: string): boolean =>
-  rows.some((r) => isActive(r, kind, version));
-
-/** Bu sürüm için gereken onaylardan eksik olanlar (boşsa her şey tamam) */
-export const missingConsents = (rows: ConsentRow[], role: ConsentRole, version: string): ConsentKind[] =>
-  requiredConsents(role).filter((kind) => !hasConsent(rows, kind, version));
-
-/** Geçerli (geri alınmamış, güncel sürüm) onayın tarihi; yoksa null */
-export const consentDate = (rows: ConsentRow[], kind: ConsentKind, version: string): string | null =>
-  rows.filter((r) => isActive(r, kind, version)).map((r) => r.accepted_at).sort().pop() ?? null;
-
-export type ConsentStatus = 'loading' | 'ok' | 'needed';
+export type ConsentStatus = 'loading' | 'ok' | 'needed' | 'locked';
 
 /**
- * Onay ekranı gösterilsin mi?
- * - Metinler yayımlanmadıysa (taslak) ya da tablo henüz yoksa kimse engellenmez.
+ * Hangi ekran gösterilsin?
+ * - Sabitler doldurulmadıysa ya da tablo henüz yoksa kimse engellenmez.
  * - Sunucuya ulaşılamadıysa son bilinen durum (bu cihazdaki önbellek) geçerlidir; o da yoksa engellenmez.
  */
 export const resolveConsentStatus = (input: {
-  published: boolean;
+  ready: boolean;
   tableAvailable: boolean;
   fetched: boolean;
   fetchFailed: boolean;
   cachedOk: boolean;
-  missing: ConsentKind[];
+  state: ConsentState;
 }): ConsentStatus => {
-  if (!input.published || !input.tableAvailable) return 'ok';
+  if (!input.ready || !input.tableAvailable) return 'ok';
   if (input.fetchFailed) return 'ok';
   if (!input.fetched) return input.cachedOk ? 'ok' : 'loading';
-  return input.missing.length === 0 ? 'ok' : 'needed';
+  if (input.state === 'withdrawn') return 'locked';
+  return input.state === 'valid' ? 'ok' : 'needed';
 };

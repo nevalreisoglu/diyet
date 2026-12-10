@@ -1,126 +1,163 @@
-// KVKK aydınlatma metni ve açık rıza metni.
-//
-// ⚠️ TASLAK: Bu metinler uygulamanın gerçekte işlediği verilere göre hazırlandı ama hukuki görüş değildir.
-// Yayına almadan önce bir hukukçuya / KVKK danışmanına onaylatın ve aşağıdaki KVKK_CONTROLLER alanlarını doldurun.
-// Hazır olduğunda KVKK_PUBLISHED değerini true yapın: onay ekranı o zaman zorunlu hale gelir.
-// Metinde anlamı değiştiren bir düzeltme yaparsanız KVKK_VERSION değerini de değiştirin; herkesten yeniden onay istenir.
+// KVKK aydınlatma metni ve açık rıza beyanı (versiyon 1.0).
+// Metinler onaylanmış haliyle, kelime değiştirilmeden kullanılır; yalnızca {{...}} alanları doldurulur.
+// Metinde değişiklik gerekiyorsa src/config/kvkk.ts içindeki metinVersiyon da değiştirilmelidir.
+import { KVKK_CONFIG } from '@/config/kvkk';
 
-export const KVKK_PUBLISHED = false;
-export const KVKK_VERSION = '2026-12-1';
+export interface KvkkVars {
+  /** {{DIYETISYEN_AD}} */
+  diyetisyenAd: string;
+  /** {{DIYETISYEN_ILETISIM}} */
+  diyetisyenIletisim: string;
+}
 
-export const KVKK_CONTROLLER = {
-  /** Veri sorumlusunun unvanı (şirket ya da şahıs) */
-  name: '[VERİ SORUMLUSUNUN UNVANI]',
-  address: '[ADRES]',
-  /** Başvuruların iletileceği e-posta */
-  email: '[İLETİŞİM E-POSTASI]',
+/** Giriş yapılmadan ya da diyetisyen bilinmeden okunduğunda kullanılan genel ifadeler */
+export const KVKK_GENERIC_VARS: KvkkVars = {
+  diyetisyenAd: 'adı davetinizde belirtilen diyetisyen',
+  diyetisyenIletisim: 'iletişim bilgisi kendisinden alınabilir',
 };
+
+export const kvkkVarsFor = (dietitian: { displayName: string | null; contactInfo: string | null } | null): KvkkVars => ({
+  diyetisyenAd: dietitian?.displayName?.trim() || KVKK_GENERIC_VARS.diyetisyenAd,
+  diyetisyenIletisim: dietitian?.contactInfo?.trim() || KVKK_GENERIC_VARS.diyetisyenIletisim,
+});
 
 export interface KvkkSection {
   title: string;
-  paragraphs?: string[];
+  /** Maddelerden önce gelen paragraflar */
+  lead?: string[];
   items?: string[];
+  /** Maddelerden sonra gelen paragraflar */
+  paragraphs?: string[];
 }
 
-export interface KvkkDocument {
+export interface KvkkNotice {
   title: string;
+  versionLine: string;
   intro: string;
   sections: KvkkSection[];
 }
 
-const c = KVKK_CONTROLLER;
+const saglayici = () => KVKK_CONFIG.saglayiciAd.trim() || '[uygulama sahibinin adı soyadı]';
+const eposta = () => KVKK_CONFIG.iletisimEposta.trim() || '[KVKK başvuru e-postası]';
 
-export const KVKK_NOTICE: KvkkDocument = {
-  title: 'Kişisel Verilerin Korunması Hakkında Aydınlatma Metni',
-  intro: `Bu metin, 6698 sayılı Kişisel Verilerin Korunması Kanunu'nun ("KVKK") 10. maddesi uyarınca, Beslenme Günlüğü uygulamasını kullanırken kişisel verilerinizin nasıl işlendiği hakkında sizi bilgilendirmek için hazırlanmıştır.`,
+export const kvkkVersionLine = () => `Versiyon ${KVKK_CONFIG.metinVersiyon} – ${KVKK_CONFIG.yururluk}`;
+
+export const buildKvkkNotice = (vars: KvkkVars): KvkkNotice => ({
+  title: 'Beslenme Günlüğü – Kişisel Verilerin İşlenmesine İlişkin Aydınlatma Metni',
+  versionLine: kvkkVersionLine(),
+  intro: "Bu metin, 6698 sayılı Kişisel Verilerin Korunması Kanunu'nun (KVKK) 10. maddesi uyarınca, Beslenme Günlüğü uygulamasını kullanırken kişisel verilerinizin nasıl işlendiğini açıklar.",
   sections: [
     {
-      title: '1. Veri sorumlusu',
-      paragraphs: [`Kişisel verileriniz, veri sorumlusu sıfatıyla ${c.name} (${c.address}) tarafından işlenir. Bize ${c.email} adresinden ulaşabilirsiniz.`],
+      title: '1. Veri sorumlusu ve veri işleyen',
+      paragraphs: [
+        `Verilerinizin veri sorumlusu, sizi uygulamaya davet eden diyetisyeninizdir: ${vars.diyetisyenAd} (${vars.diyetisyenIletisim}). Beslenme Günlüğü, diyetisyeniniz adına ve onun talimatlarıyla hareket eden veri işleyendir. Uygulamanın sahibi ve işletmecisi ${saglayici()}'dır; iletişim: ${eposta()}.`,
+      ],
     },
     {
-      title: '2. İşlenen kişisel veriler',
+      title: '2. İşlenen veriler',
       items: [
-        'Kimlik ve iletişim: ad soyad, e-posta adresi.',
-        'Hesap bilgileri: hesap türü (danışan / diyetisyen), diyetisyen–danışan bağlantısı, abonelik durumu.',
-        'Profil ve hedefler: yaş, cinsiyet, boy, kilo, hedef kilo, aktivite düzeyi, günlük kalori ve su hedefi.',
-        'Beslenme kayıtları: yediğiniz ve içtiğiniz şeyler, öğün saatleri, su / çay / kahve tüketimi, egzersiz süresi, yüklediğiniz yemek fotoğrafları ve sesle yaptığınız girişlerin metne çevrilmiş hali.',
-        'Vücut ölçümleri: kilo, yağ oranı, kas kütlesi, çevre ölçüleri ve yüklediğiniz ölçüm raporu görüntüleri.',
-        'Diyetisyeninizin sizin için hazırladığı içerik: günlük planlar, notlar, ilerleme raporları, görüşme öncesi özetler.',
-        'Kendi beyanlarınız: tanışma sorularına ve haftalık değerlendirmeye verdiğiniz yanıtlar.',
-        'Diyetisyeninizle uygulama içinde yaptığınız yazışmalar.',
-        'Bildirim tercihleri ve, bildirimi açtıysanız, cihazınızın bildirim abonelik bilgisi.',
+        'Hesap bilgisi: davet kodu ve seçtiğiniz takma ad. Ad-soyad, telefon ve kimlik numarası istenmez.',
+        'Beslenme kayıtları: öğünler, yiyecek ve içecekler, miktarlar, saatler, varsa öğün fotoğrafları.',
+        'Vücut ölçüleri: girdiğiniz kilo ve ölçü değerleri.',
+        'Diyetisyen içerikleri: size atanan beslenme planı, diyetisyen notları ve aranızdaki mesajlar.',
+        'Teknik kayıtlar: giriş zamanı ve hata kayıtları.',
       ],
-      paragraphs: ['Beslenme kayıtları, vücut ölçümleri ve bunlardan türetilen bilgiler sağlık verisi niteliği taşıyabilir; sağlık verisi KVKK uyarınca özel nitelikli kişisel veridir.'],
+      paragraphs: ['Beslenme kayıtları, vücut ölçüleri ve diyet planı sağlık verisidir ve KVKK m.6 uyarınca özel nitelikli kişisel veridir.'],
     },
     {
       title: '3. İşleme amaçları',
       items: [
-        'Hesabınızı oluşturmak ve uygulamayı size sunmak.',
-        'Beslenme, su, egzersiz ve ölçüm takibinizi tutmak; hedeflerinize göre hesaplama ve özet üretmek.',
-        'Bir diyetisyene bağlandıysanız, diyetisyeninizin planınızı hazırlayabilmesi ve kayıtlarınızı, ölçümlerinizi ve yanıtlarınızı görerek sizi takip edebilmesi.',
-        'Yemek fotoğrafından ve metinden kalori tahmini, ölçüm raporundan değer okuma, günlük özet ve görüşme öncesi özet gibi yapay zekâ destekli özellikleri çalıştırmak.',
-        'Hatırlatıcı ve bildirim göndermek.',
-        'Ücretli abonelik varsa ödeme ve abonelik işlemlerini yürütmek.',
-        'Uygulamanın güvenliğini sağlamak ve hukuki yükümlülükleri yerine getirmek.',
+        'Beslenmenizin diyetisyeniniz tarafından takip edilmesi ve değerlendirilmesi.',
+        'Size özel beslenme planının hazırlanması ve güncellenmesi.',
+        'Diyetisyeninizle iletişiminizin sağlanması.',
+        'Uygulamanın güvenli biçimde çalıştırılması ve hataların giderilmesi.',
       ],
+      paragraphs: ['Verileriniz reklam, profilleme veya üçüncü kişilere satış amacıyla kullanılmaz.'],
     },
     {
-      title: '4. Hukuki sebepler',
+      title: '4. Hukuki sebep ve toplama yöntemi',
+      paragraphs: ['Sağlık verileriniz, KVKK m.6 uyarınca açık rızanıza dayanılarak işlenir. Veriler, uygulamaya sizin ve diyetisyeninizin girdiği bilgilerle elektronik ortamda toplanır.'],
+    },
+    {
+      title: '5. Verilerin aktarımı ve saklandığı yer',
       items: [
-        'Hesap ve iletişim verileriniz: sizinle kurulan sözleşmenin kurulması ve ifası için gerekli olması (KVKK m. 5/2-c).',
-        'Güvenlik kayıtları ve yasal yükümlülükler: hukuki yükümlülüğün yerine getirilmesi ve meşru menfaat (KVKK m. 5/2-ç ve 5/2-f).',
-        'Sağlık verisi niteliğindeki beslenme ve ölçüm verileriniz ile bu verilerin yurt dışına aktarılması: açık rızanız (KVKK m. 6 ve m. 9).',
+        'Verilerinizi yalnızca kendi diyetisyeniniz görür; diğer diyetisyenler ve danışanlar göremez.',
+        "Veriler, barındırma hizmeti sağlayıcısı Supabase'in Almanya'daki (Frankfurt) sunucularında saklanır. Bu, verilerinizin yurt dışına aktarılması anlamına gelir. Veriler iletim sırasında ve sunucuda şifreli olarak tutulur.",
+        'Yasal zorunluluk halinde yetkili kamu kurumlarıyla paylaşılabilir.',
       ],
     },
     {
-      title: '5. Verilerin aktarıldığı taraflar',
+      title: '6. Saklama süresi',
+      paragraphs: ['Verileriniz pilot kullanım süresince saklanır. Pilot sona erdiğinde veya rızanızı geri aldığınızda en geç 30 gün içinde silinir.'],
+    },
+    {
+      title: '7. Haklarınız',
+      lead: ['KVKK m.11 uyarınca şu haklara sahipsiniz:'],
       items: [
-        'Diyetisyeniniz: yalnızca bağlandığınız diyetisyen; planınızı, kayıtlarınızı, ölçümlerinizi, yanıtlarınızı ve yazışmalarınızı görür. Bağlantıyı Ayarlar\'dan istediğiniz an kaldırabilirsiniz.',
-        'Supabase (barındırma ve veritabanı hizmeti): tüm uygulama verileri bu hizmet sağlayıcının sunucularında saklanır.',
-        'Google (Gemini yapay zekâ hizmeti): yüklediğiniz yemek fotoğrafları, ölçüm raporu görüntüleri, yiyecek adları ve günlük / dönemlik özet verileriniz, ilgili özelliği kullandığınızda yanıt üretmek için bu hizmete gönderilir. Diyetisyeninizle yazışmalarınız yapay zekâya gönderilmez.',
-        'Tarayıcınızın ya da cihazınızın ses tanıma hizmeti: sesle giriş yaptığınızda ses, kullandığınız tarayıcının / işletim sisteminin sağlayıcısı tarafından metne çevrilir.',
-        'Bildirim hizmetleri (Google, Apple, Mozilla): bildirimi açtıysanız, bildirim cihazınızın bildirim hizmeti üzerinden iletilir. Bildirimde mesaj ya da not içeriği yer almaz.',
-        'Lemon Squeezy (ödeme hizmeti): ücretli aboneliği kullanırsanız ödeme işlemleri bu hizmet üzerinden yürütülür; kart bilgileriniz bize ulaşmaz.',
-        'Yetkili kamu kurum ve kuruluşları: yalnızca mevzuatın zorunlu kıldığı hallerde.',
+        'Verilerinizin işlenip işlenmediğini öğrenmek ve bilgi talep etmek.',
+        'İşleme amacını ve amaca uygun kullanılıp kullanılmadığını öğrenmek.',
+        'Verilerin aktarıldığı üçüncü kişileri bilmek.',
+        'Eksik veya yanlış verilerin düzeltilmesini istemek.',
+        'Verilerin silinmesini veya yok edilmesini istemek.',
+        'Zarara uğramanız halinde zararın giderilmesini talep etmek.',
       ],
-      paragraphs: ['Yukarıdaki hizmet sağlayıcıların sunucuları yurt dışında bulunabilir. Bu nedenle verileriniz, açık rızanıza dayanarak yurt dışına aktarılır.'],
-    },
-    {
-      title: '6. Toplama yöntemi',
-      paragraphs: ['Verileriniz; uygulamaya sizin girdiğiniz bilgiler, yüklediğiniz fotoğraf ve belgeler, diyetisyeninizin sizin için girdiği içerik ve uygulamayı kullanırken otomatik oluşan kayıtlar aracılığıyla, elektronik ortamda toplanır.'],
-    },
-    {
-      title: '7. Saklama süresi',
-      paragraphs: ['Verileriniz hesabınız açık olduğu sürece saklanır. Hesabınızın silinmesini talep ettiğinizde, mevzuat gereği saklanması zorunlu olanlar dışındaki verileriniz silinir ya da anonim hale getirilir.'],
-    },
-    {
-      title: '8. Haklarınız',
       paragraphs: [
-        'KVKK\'nın 11. maddesi uyarınca; verilerinizin işlenip işlenmediğini öğrenme, işlenmişse bilgi talep etme, işlenme amacını ve amacına uygun kullanılıp kullanılmadığını öğrenme, aktarıldığı üçüncü kişileri bilme, eksik ya da yanlış işlenmişse düzeltilmesini isteme, silinmesini ya da yok edilmesini isteme, bu işlemlerin aktarıldığı üçüncü kişilere bildirilmesini isteme, otomatik sistemlerle analiz sonucu aleyhinize bir sonucun ortaya çıkmasına itiraz etme ve kanuna aykırı işleme nedeniyle zarara uğramanız halinde zararın giderilmesini talep etme haklarına sahipsiniz.',
-        `Taleplerinizi ${c.email} adresine iletebilirsiniz. Açık rızanızı Ayarlar › Kişisel veriler bölümünden dilediğiniz zaman geri alabilirsiniz; rızanızı geri aldığınızda uygulamayı kullanmaya devam edemezsiniz.`,
+        `Taleplerinizi diyetisyeninize veya ${eposta()} adresine iletebilirsiniz. Başvurular en geç 30 gün içinde yanıtlanır. Rızanızı dilediğiniz zaman Ayarlar > Gizlilik ve KVKK bölümünden veya aynı adresten geri alabilirsiniz.`,
       ],
     },
   ],
-};
+});
 
-export const KVKK_CONSENT: KvkkDocument = {
-  title: 'Açık Rıza Metni',
-  intro: 'Aydınlatma Metni\'ni okudum ve anladım. Özgür irademle aşağıdaki hususlara açık rıza veriyorum:',
-  sections: [
+export type ConsentKey = 'processing' | 'transfer' | 'photos';
+
+export interface KvkkConsentItem {
+  key: ConsentKey;
+  required: boolean;
+  /** "(Zorunlu)" / "(İsteğe bağlı)" */
+  tag: string;
+  text: string;
+}
+
+export interface KvkkConsent {
+  title: string;
+  versionLine: string;
+  intro: string;
+  items: KvkkConsentItem[];
+  closing: string[];
+}
+
+export const buildKvkkConsent = (): KvkkConsent => ({
+  title: 'Açık Rıza Beyanı',
+  versionLine: kvkkVersionLine(),
+  intro: "Beslenme Günlüğü Aydınlatma Metni'ni okudum ve anladım. Özgür irademle aşağıdaki onayları veriyorum:",
+  items: [
     {
-      title: 'Sağlık verilerimin işlenmesi',
-      paragraphs: ['Beslenme kayıtlarımın, vücut ölçümlerimin, yüklediğim fotoğraf ve ölçüm raporlarının ve bunlardan türetilen bilgilerin; beslenme takibimin tutulması, bağlandığım diyetisyenin beni takip edebilmesi ve yapay zekâ destekli özelliklerin çalıştırılması amacıyla işlenmesine,'],
+      key: 'processing',
+      required: true,
+      tag: '(Zorunlu)',
+      text: 'Beslenme kayıtlarımın, vücut ölçülerimin, diyet planımın ve diyetisyenimle mesajlarımın, diyetisyenim tarafından beslenme takibi ve danışmanlığı amacıyla Beslenme Günlüğü uygulamasında işlenmesine açık rıza veriyorum.',
     },
     {
-      title: 'Yurt dışına aktarım',
-      paragraphs: ['Bu verilerimin, Aydınlatma Metni\'nde belirtilen ve sunucuları yurt dışında bulunabilen hizmet sağlayıcılara (barındırma, yapay zekâ, bildirim ve ödeme hizmetleri) aktarılmasına,'],
+      key: 'transfer',
+      required: true,
+      tag: '(Zorunlu)',
+      text: "Bu verilerin, uygulamanın barındırıldığı Almanya'daki (Frankfurt) sunucularda saklanacağını, yani yurt dışına aktarılacağını biliyorum ve buna açık rıza veriyorum.",
     },
     {
-      title: 'Diyetisyenimle paylaşım',
-      paragraphs: ['Bir diyetisyene bağlandığımda, kayıtlarımın, ölçümlerimin, yanıtlarımın ve yazışmalarımın o diyetisyen tarafından görülmesine'],
+      key: 'photos',
+      required: false,
+      tag: '(İsteğe bağlı)',
+      text: 'Öğün fotoğraflarımın diyetisyenimle paylaşılmasına açık rıza veriyorum.',
     },
   ],
-};
+  closing: [
+    `Rızamı dilediğim zaman Ayarlar > Gizlilik ve KVKK bölümünden veya ${eposta()} adresine yazarak geri alabileceğimi, bu durumda verilerimin en geç 30 gün içinde silineceğini ve uygulamayı kullanmaya devam edemeyeceğimi biliyorum.`,
+    'Uygulamaya gerçek adımı, telefon numaramı, kimlik numaramı, hastalık teşhisi veya ilaç bilgisi girmeyeceğimi kabul ediyorum.',
+  ],
+});
 
-export const KVKK_CONSENT_CLOSING = 'açık rıza veriyorum. Bu rızayı dilediğim zaman Ayarlar › Kişisel veriler bölümünden geri alabileceğimi biliyorum.';
+/** Serbest metin alanlarının altında gösterilen uyarı */
+export const FREE_TEXT_WARNING = 'Lütfen gerçek adınızı, hastalık veya ilaç bilgisi yazmayın.';
+
+/** "Kabul etmiyorum" seçildiğinde gösterilen bilgi */
+export const CONSENT_DECLINED_MESSAGE = 'Rıza vermeden uygulamayı kullanamazsınız. Diyetisyeninizle iletişime geçebilirsiniz.';

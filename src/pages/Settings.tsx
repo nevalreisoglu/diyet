@@ -17,7 +17,8 @@ import { DietListEditor } from '@/components/DietListEditor';
 import { MeasurementUploader } from '@/components/MeasurementUploader';
 import { ReminderSettings } from '@/components/ReminderSettings';
 import { PrivacyCard } from '@/components/PrivacyCard';
-import { useConsent } from '@/hooks/useConsent';
+import { useConsentContext } from '@/contexts/ConsentContext';
+import { DietitianContactCard } from '@/components/dietitian/DietitianContactCard';
 import { MessageNotificationsCard } from '@/components/dietitian/MessageNotificationsCard';
 import { MyDietitianCard } from '@/components/MyDietitianCard';
 import { IntakeSettingsCard } from '@/components/IntakeSettingsCard';
@@ -26,7 +27,7 @@ import { ACTIVITY_LEVELS, DEFAULT_ACTIVITY_LEVEL, toActivityLevel, type Activity
 
 const Settings = () => {
   const navigate = useNavigate();
-  const { user, loading: authLoading } = useAuth();
+  const { user, loading: authLoading, signOut } = useAuth();
   const { toast } = useToast();
   
   const [targetCalories, setTargetCalories] = useState(1500);
@@ -45,7 +46,7 @@ const Settings = () => {
   const [syncing, setSyncing] = useState(false);
   const { isPremium, subscription, createCheckout, syncSubscription } = useSubscriptionContext();
   const { role, isDietitian } = useRole(user?.id);
-  const consent = useConsent(user?.id, role);
+  const consent = useConsentContext();
 
   // LemonSqueezy ödeme sonrası yönlendirme algılama
   useEffect(() => {
@@ -234,6 +235,8 @@ const Settings = () => {
 
         <UpgradeDialog open={upgradeOpen} onOpenChange={setUpgradeOpen} createCheckout={createCheckout} />
         </>)}
+
+        {isDietitian && <DietitianContactCard userId={user.id} />}
 
         {isDietitian && <MessageNotificationsCard userId={user.id} />}
 
@@ -461,16 +464,16 @@ const Settings = () => {
           <CardHeader>
             <CardTitle>Profil Bilgileri</CardTitle>
             <CardDescription>
-              Görünen adınızı değiştirin
+              {isDietitian ? 'Görünen adınızı değiştirin' : 'Takma adınızı değiştirin. Gerçek adınızı yazmayın.'}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="displayName">Görünen Ad</Label>
+              <Label htmlFor="displayName">{isDietitian ? 'Görünen Ad' : 'Takma ad'}</Label>
               <Input
                 id="displayName"
                 type="text"
-                placeholder="Adınız"
+                placeholder={isDietitian ? 'Adınız' : 'Takma adınız'}
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
                 className="max-w-xs"
@@ -479,7 +482,14 @@ const Settings = () => {
           </CardContent>
         </Card>
 
-        <PrivacyCard available={consent.available} required={consent.required} working={consent.working} dateOf={consent.dateOf} onWithdraw={consent.withdraw} />
+        <PrivacyCard
+          consent={consent}
+          onWithdrawn={async () => {
+            await signOut();
+            toast({ title: 'Rızanız geri alındı', description: 'Verileriniz silindi ve hesabınız kilitlendi.' });
+            navigate('/auth');
+          }}
+        />
 
         <Button 
           onClick={handleSave} 

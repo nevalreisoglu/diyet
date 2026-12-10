@@ -7,6 +7,7 @@ import { buildPushRequest, parseVapidKeys } from "./webpush.ts";
 // - { kind: 'message', recipientId }: aralarında aktif bağ olan iki taraftan biri diğerine "yeni mesaj" bildirimi gönderir.
 // - { clientId, kind: 'plan' | 'note', date }: çağıran, danışanın aktif diyetisyeniyse danışanın
 //   cihazlarına bildirim gönderir. Bildirim metni burada, sabit kalıplardan üretilir; istemciden metin alınmaz.
+// - { kind: 'consent_withdrawn' }: rızasını az önce geri alan danışan, diyetisyenine "bir danışanınız rızasını geri aldı" bildirimi gönderir.
 // Gizli değişkenler: VAPID_PRIVATE_JWK (zorunlu), VAPID_SUBJECT (isteğe bağlı, "mailto:..." ).
 
 const corsHeaders = {
@@ -25,6 +26,8 @@ type Kind = typeof KINDS[number];
 const PLAN_THROTTLE_SECONDS = 10 * 60;
 // Art arda yazılan mesajlar tek bildirim olur
 const MESSAGE_THROTTLE_SECONDS = 60;
+// Rıza geri alma bildirimi yalnızca geri almadan hemen sonra, bir kez gönderilir
+const CONSENT_WITHDRAWN_WINDOW_SECONDS = 5 * 60;
 
 const istanbulToday = () => new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString().split('T')[0];
 
@@ -70,7 +73,22 @@ serve(async (req) => {
     let topic: string;
     let throttleSeconds: number;
 
-    if (body?.kind === 'message') {
+    if (body?.kind === 'consent_withdrawn') {
+      // KVKK: danışan rızasını geri aldı. Alıcı istemciden alınmaz; az önce geri alınan rıza kaydındaki diyetisyendir.
+      const since = new Date(Date.now() - CONSENT_WITHDRAWN_WINDOW_SECONDS * 1000).toISOString();
+      const { data: withdrawn, error: withdrawnError } = await admin
+        .from('consents')
+        .select('dietitian_id')
+        .eq('client_id', callerId)
+        .gte('withdrawn_at', since)
+        .not('dietitian_id', 'is', null)
+        .limit(1);
+      if (withdrawnError || !withdrawn || withdrawn.length === 0) return json({ error: 'Forbidden' }, 403);
+      recipientId = withdrawn[0].dietitian_id;
+      message = { title: 'Rıza geri alındı', body: 'Bir danışanınız rızasını geri aldı.', url: '/dietitian', tag: `consent-${callerId}` };
+      topic = `consent:${callerId}`;
+      throttleSeconds = CONSENT_WITHDRAWN_WINDOW_SECONDS;
+    } else if (body?.kind === 'message') {
       // Yeni mesaj: iki yönde de gider; aralarında aktif bağ olmalı. Mesajın içeriği bildirime konmaz.
       recipientId = body.recipientId;
       if (typeof recipientId !== 'string' || !UUID.test(recipientId) || recipientId === callerId) return json({ error: 'Geçersiz istek' }, 400);

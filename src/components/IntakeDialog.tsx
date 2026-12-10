@@ -3,6 +3,7 @@ import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
+import { FreeTextWarning } from '@/components/KvkkText';
 import { INTAKE_QUESTIONS, IntakeAnswers, MAX_INTAKE_TEXT } from '@/lib/clientVoice';
 
 interface Props {
@@ -63,6 +64,7 @@ export const IntakeDialog = ({ open, initial, saving, skipLabel, onSave, onSkip 
                   })}
                 </div>
               ) : (
+                <>
                 <Textarea
                   value={answers[q.id] ?? ''}
                   onChange={(e) => set(q.id, e.target.value)}
@@ -71,6 +73,8 @@ export const IntakeDialog = ({ open, initial, saving, skipLabel, onSave, onSkip 
                   rows={2}
                   aria-labelledby={`intake-${q.id}`}
                 />
+                <FreeTextWarning className="mt-1" />
+                </>
               )}
             </div>
           ))}
