@@ -5,6 +5,9 @@ import { MealType } from '@/types/nutrition';
 export interface FrequentFood {
   name: string;
   calories: number;
+  protein: number | null;
+  carbs: number | null;
+  fat: number | null;
   count: number;
 }
 
@@ -32,19 +35,24 @@ export function useFrequentFoods(userId: string | undefined, mealType: MealType 
         // Get all food items for those meals
         const { data: items, error: itemsError } = await supabase
           .from('food_items')
-          .select('name, calories')
+          .select('name, calories, protein, carbs, fat')
           .in('meal_id', mealIds);
 
         if (itemsError || !items?.length) return;
 
         // Aggregate: count by normalized name, take most common calorie value
-        const map = new Map<string, { name: string; calories: number; count: number }>();
+        const map = new Map<string, FrequentFood>();
         for (const item of items) {
           const key = item.name.trim().toLowerCase();
           if (map.has(key)) {
-            map.get(key)!.count += 1;
+            const existing = map.get(key)!;
+            existing.count += 1;
+            // Eski kayıtta makro yoksa, makrosu olan yeni kayıttan tamamla
+            if (existing.protein === null && existing.carbs === null && existing.fat === null) {
+              Object.assign(existing, { protein: item.protein, carbs: item.carbs, fat: item.fat });
+            }
           } else {
-            map.set(key, { name: item.name.trim(), calories: item.calories, count: 1 });
+            map.set(key, { name: item.name.trim(), calories: item.calories, protein: item.protein, carbs: item.carbs, fat: item.fat, count: 1 });
           }
         }
 

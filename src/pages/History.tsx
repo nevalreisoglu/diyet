@@ -6,7 +6,7 @@ import { useHistoryData } from '@/hooks/useHistoryData';
 import { useHistoryMutations } from '@/hooks/useHistoryMutations';
 import { WeeklyCharts } from '@/components/WeeklyCharts';
 import { AddFoodDialog } from '@/components/AddFoodDialog';
-import { Loader2, ChevronDown, ChevronUp, Droplets, Flame, Dumbbell, ArrowLeft, Plus, Minus, X, Download } from 'lucide-react';
+import { Loader2, ChevronDown, ChevronUp, Droplets, Beef, Dumbbell, ArrowLeft, Plus, Minus, X, Download } from 'lucide-react';
 import { Progress } from '@/components/ui/progress';
 import { Button } from '@/components/ui/button';
 import { mealTypeLabels, mealTypeIcons, MealType } from '@/types/nutrition';
@@ -14,6 +14,8 @@ import { exportHistoryToExcel } from '@/utils/exportToExcel';
 import { useSubscriptionContext } from '@/contexts/SubscriptionContext';
 import { PremiumGate } from '@/components/PremiumGate';
 import { MyReportsCard } from '@/components/MyReportsCard';
+import { MacroText } from '@/components/MacroText';
+import type { NewFood } from '@/hooks/useNutritionData';
 
 const History = () => {
   const navigate = useNavigate();
@@ -73,7 +75,7 @@ const History = () => {
     setAddFoodDialogOpen(true);
   };
 
-  const handleAddFood = (mealType: MealType, food: { name: string; calories: number }) => {
+  const handleAddFood = (mealType: MealType, food: NewFood) => {
     if (selectedDate) {
       addFoodToDate(selectedDate, mealType, food);
     }
@@ -124,7 +126,7 @@ const History = () => {
               createCheckout={createCheckout}
               featureLabel="Haftalık Grafikler"
               bullets={[
-                '7 günlük kalori trend grafiği',
+                '7 günlük makro grafiği (protein, karbonhidrat, yağ)',
                 '7 günlük egzersiz grafiği',
                 'Haftalık ortalama ve hedef karşılaştırması',
               ]}
@@ -136,7 +138,6 @@ const History = () => {
             <div className="space-y-3">
             {history.map((day) => {
               const isExpanded = expandedDays.has(day.date);
-              const caloriePercentage = Math.min(100, (day.totalCalories / day.targetCalories) * 100);
               const waterPercentage = Math.min(100, (day.totalWater / day.targetWater) * 100);
               const isToday = day.date === new Date().toISOString().split('T')[0];
 
@@ -164,10 +165,9 @@ const History = () => {
                       </div>
                       <div className="flex flex-wrap gap-4">
                         <div className="flex items-center gap-2">
-                          <Flame className="h-4 w-4 text-orange-500" />
-                          <span className="text-sm text-muted-foreground">
-                            {day.totalCalories} / {day.targetCalories} kcal
-                          </span>
+                          <Beef className="h-4 w-4 text-primary" />
+                          <MacroText macros={day.meals.length > 0 ? day.macros : {}} calories={day.totalCalories} layout="inline" className="text-sm" />
+                          {day.meals.length === 0 && <span className="text-sm text-muted-foreground">Kayıt yok</span>}
                         </div>
                         <div className="flex items-center gap-2">
                           <Droplets className="h-4 w-4 text-blue-500" />
@@ -185,7 +185,6 @@ const History = () => {
                         )}
                       </div>
                       <div className="flex gap-2 mt-2">
-                        <Progress value={caloriePercentage} className="h-1.5 flex-1 bg-secondary" />
                         <Progress value={waterPercentage} className="h-1.5 flex-1 bg-secondary [&>div]:bg-blue-500" />
                       </div>
                     </div>
@@ -214,9 +213,7 @@ const History = () => {
                               </div>
                               <div className="flex items-center gap-2">
                                 {hasFoods && (
-                                  <span className="text-sm font-medium text-primary">
-                                    {mealData.calories} kcal
-                                  </span>
+                                  <MacroText macros={mealData.macros} calories={mealData.calories} layout="inline" className="text-sm font-medium" />
                                 )}
                                 <Button
                                   size="icon"
@@ -237,7 +234,7 @@ const History = () => {
                                   >
                                     <span className="text-muted-foreground">{food.name}</span>
                                     <div className="flex items-center gap-2">
-                                      <span className="text-muted-foreground">{food.calories} kcal</span>
+                                      <MacroText macros={food} calories={food.calories} />
                                       <button
                                         onClick={() => removeFoodFromDate(food.id)}
                                         className="p-1 rounded opacity-0 group-hover:opacity-100 hover:bg-destructive/10 hover:text-destructive transition-all"

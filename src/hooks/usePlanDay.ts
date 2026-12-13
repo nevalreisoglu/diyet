@@ -1,4 +1,5 @@
 import { ClientPushKind, notifyClient } from '@/lib/pushClient';
+import { hasMacros } from '@/lib/macros';
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
@@ -131,6 +132,9 @@ export const fetchPlanForDate = async (clientId: string, date: string) => {
     optionsSupported,
   };
 };
+
+/** Besin değerleri henüz hesaplanmamış satır: kalorisi ya da makroları eksik */
+export const needsEstimate = (item: Pick<PlanItem, 'calories' | 'protein' | 'carbs' | 'fat'>) => !item.calories || !hasMacros(item);
 
 // Diyetisyen tarafı: bir danışanın belirli gün planını düzenleme
 export const usePlanDay = (dietitianId: string | undefined, clientId: string | undefined, date: string) => {
@@ -308,11 +312,11 @@ export const usePlanDay = (dietitianId: string | undefined, clientId: string | u
     return data.items as { name: string; mealType: MealType | null; calories: number; protein: number | null; carbs: number | null; fat: number | null }[];
   };
 
-  // Kalorisi girilmemiş satırları tek AI isteğiyle hesaplar
-  const estimateMissing = () => run('Kalori hesaplama', async () => {
-    const missing = items.filter((i) => !i.calories);
+  // Besin değerleri eksik satırları tek AI isteğiyle hesaplar
+  const estimateMissing = () => run('Besin değeri hesaplama', async () => {
+    const missing = items.filter(needsEstimate);
     if (missing.length === 0) {
-      toast({ title: 'Hesaplanacak satır yok', description: 'Tüm satırların kalorisi girilmiş.' });
+      toast({ title: 'Hesaplanacak satır yok', description: 'Tüm satırların besin değerleri girilmiş.' });
       return;
     }
     const results = await invokeAssist({ mode: 'estimate', items: missing.map((i) => ({ name: i.name })) });
@@ -321,17 +325,18 @@ export const usePlanDay = (dietitianId: string | undefined, clientId: string | u
       if (!r || !r.calories) continue;
       const { error } = await supabase
         .from('plan_items')
-        .update({ calories: r.calories, protein: r.protein, carbs: r.carbs, fat: r.fat })
+        // Diyetisyenin elle girdiği kalori korunur; yalnızca eksik değerler doldurulur
+        .update({ calories: missing[i].calories || r.calories, protein: r.protein ?? 0, carbs: r.carbs ?? 0, fat: r.fat ?? 0 })
         .eq('id', missing[i].id);
       if (error) throw error;
     }
-    toast({ title: 'Kaloriler hesaplandı', description: `${missing.length} satır güncellendi.` });
+    toast({ title: 'Besin değerleri hesaplandı', description: `${missing.length} satır güncellendi.` });
   });
 
-  const updateCalories = (id: string, calories: number) => run('Güncelleme', async () => {
-    const { error } = await supabase.from('plan_items').update({ calories }).eq('id', id);
+  const updateNutrition = (id: string, values: { calories: number; protein: number | null; carbs: number | null; fat: number | null }) => run('Güncelleme', async () => {
+    const { error } = await supabase.from('plan_items').update(values).eq('id', id);
     if (error) throw error;
   });
 
-  return { day, items, loading, saving, optionsSupported, mealLabels, hiddenMeals, labelsSupported, addItems, removeItem, removeMeal, renameMeal, setHiddenMeals, saveNote, clearDay, copyTo, copyToNextDays, estimateMissing, updateCalories, refetch };
+  return { day, items, loading, saving, optionsSupported, mealLabels, hiddenMeals, labelsSupported, addItems, removeItem, removeMeal, renameMeal, setHiddenMeals, saveNote, clearDay, copyTo, copyToNextDays, estimateMissing, updateNutrition, refetch };
 };

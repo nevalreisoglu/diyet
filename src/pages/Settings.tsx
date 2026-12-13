@@ -23,6 +23,9 @@ import { MessageNotificationsCard } from '@/components/dietitian/MessageNotifica
 import { MyDietitianCard } from '@/components/MyDietitianCard';
 import { IntakeSettingsCard } from '@/components/IntakeSettingsCard';
 import { useRole } from '@/hooks/useRole';
+import { useMacroTargets } from '@/hooks/useMacroTargets';
+import { MacroTargetInputs, MacroTargetDraft, fromTargetDraft, toTargetDraft } from '@/components/MacroTargetInputs';
+import { EMPTY_TARGETS } from '@/lib/macros';
 import { ACTIVITY_LEVELS, DEFAULT_ACTIVITY_LEVEL, toActivityLevel, type ActivityLevel } from '@/lib/metabolism';
 
 const Settings = () => {
@@ -47,6 +50,11 @@ const Settings = () => {
   const { isPremium, subscription, createCheckout, syncSubscription } = useSubscriptionContext();
   const { role, isDietitian } = useRole(user?.id);
   const consent = useConsentContext();
+  const macroTargets = useMacroTargets(user?.id);
+  const [macroDraft, setMacroDraft] = useState<MacroTargetDraft>(toTargetDraft(EMPTY_TARGETS));
+  useEffect(() => {
+    setMacroDraft(toTargetDraft(macroTargets.targets));
+  }, [macroTargets.targets]);
 
   // LemonSqueezy ödeme sonrası yönlendirme algılama
   useEffect(() => {
@@ -122,6 +130,9 @@ const Settings = () => {
         .eq('user_id', user.id);
 
       if (error) throw error;
+      if (macroTargets.supported && !macroTargets.loading && !(await macroTargets.save(fromTargetDraft(macroDraft)))) {
+        throw new Error('Makro hedefleri kaydedilemedi');
+      }
 
       toast({
         title: 'Kaydedildi',
@@ -183,7 +194,7 @@ const Settings = () => {
             {isPremium ? (
               <div className="space-y-3">
                 <div className="grid grid-cols-2 gap-2 text-sm">
-                  {['Yemek kaydı', 'Kalori takibi', 'AI fotoğraf tanıma', 'Haftalık grafikler', 'Metabolik ikiz', 'Kilo tahmini (AI)'].map((f) => (
+                  {['Yemek kaydı', 'Makro ve kalori takibi', 'AI fotoğraf tanıma', 'Haftalık grafikler', 'Metabolik ikiz', 'Kilo tahmini (AI)'].map((f) => (
                     <div key={f} className="flex items-center gap-1.5 text-foreground">
                       <Check className="h-3.5 w-3.5 text-green-500 shrink-0" />
                       {f}
@@ -261,13 +272,19 @@ const Settings = () => {
               Günlük Hedefler
             </CardTitle>
             <CardDescription>
-              Günlük kalori ve su tüketim hedeflerinizi belirleyin
+              Günlük makro, su ve kalori hedeflerinizi belirleyin
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
+            {macroTargets.supported && (
+              <div className="space-y-2">
+                <p className="text-sm font-medium text-foreground">Makro Hedefleri</p>
+                <MacroTargetInputs idPrefix="target" value={macroDraft} onChange={setMacroDraft} />
+              </div>
+            )}
+
             <div className="space-y-2">
-              <Label htmlFor="targetCalories" className="flex items-center gap-2">
-                <span className="text-lg">🔥</span>
+              <Label htmlFor="targetCalories" className="flex items-center gap-2 text-muted-foreground">
                 Kalori Hedefi (kcal)
               </Label>
               <Input
@@ -280,7 +297,7 @@ const Settings = () => {
                 className="max-w-xs"
               />
               <p className="text-xs text-muted-foreground">
-                Günlük almak istediğiniz kalori miktarı
+                Ana sayfada küçük bir bilgi olarak görünür; kilo tahmini bu değeri kullanır
               </p>
             </div>
 

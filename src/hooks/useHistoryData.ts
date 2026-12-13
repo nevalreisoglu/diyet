@@ -1,18 +1,24 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { MealType } from '@/types/nutrition';
+import { Macros, sumMacros } from '@/lib/macros';
 
 interface DayData {
   date: string;
   totalCalories: number;
   targetCalories: number;
+  /** Günün makro toplamı (g) */
+  macros: Macros;
+  /** Makro değeri olmayan kayıt sayısı */
+  macrosMissing: number;
   totalWater: number;
   targetWater: number;
   totalExercise: number;
   meals: {
     type: MealType;
     calories: number;
-    foods: { id: string; name: string; calories: number }[];
+    macros: Macros;
+    foods: { id: string; name: string; calories: number; protein: number | null; carbs: number | null; fat: number | null }[];
   }[];
 }
 
@@ -45,7 +51,7 @@ export const useHistoryData = (userId: string | undefined, days: number = 7) => 
       // Fetch meals with foods
       const { data: mealsData, error: mealsError } = await supabase
         .from('meals')
-        .select('id, meal_type, meal_date, food_items(id, name, calories)')
+        .select('id, meal_type, meal_date, food_items(id, name, calories, protein, carbs, fat)')
         .eq('user_id', userId)
         .gte('meal_date', startDateStr)
         .lte('meal_date', endDateStr)
@@ -83,6 +89,8 @@ export const useHistoryData = (userId: string | undefined, days: number = 7) => 
           date: dateStr,
           totalCalories: 0,
           targetCalories,
+          macros: { protein: 0, carbs: 0, fat: 0 },
+          macrosMissing: 0,
           totalWater: 0,
           targetWater,
           totalExercise: 0,
@@ -98,15 +106,24 @@ export const useHistoryData = (userId: string | undefined, days: number = 7) => 
             id: f.id,
             name: f.name,
             calories: f.calories,
+            protein: f.protein ?? null,
+            carbs: f.carbs ?? null,
+            fat: f.fat ?? null,
           }));
           const mealCalories = foods.reduce((sum, f) => sum + f.calories, 0);
+          const { missing, ...mealMacros } = sumMacros(foods);
 
           dayData.meals.push({
             type: meal.meal_type as MealType,
             calories: mealCalories,
+            macros: mealMacros,
             foods,
           });
           dayData.totalCalories += mealCalories;
+          dayData.macros.protein += mealMacros.protein;
+          dayData.macros.carbs += mealMacros.carbs;
+          dayData.macros.fat += mealMacros.fat;
+          dayData.macrosMissing += missing;
         }
       });
 

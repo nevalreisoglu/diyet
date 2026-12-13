@@ -20,6 +20,9 @@ export interface CustomFood {
 export interface NewCustomFood {
   name: string;
   calories: number;
+  protein?: number | null;
+  carbs?: number | null;
+  fat?: number | null;
   meal_type: string;
   day_label: string | null;
   day_index: number | null;

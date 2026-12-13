@@ -9,6 +9,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { useCustomFoods, CustomFood } from '@/hooks/useCustomFoods';
 import { MealType, mealTypeLabels, mealTypeIcons } from '@/types/nutrition';
+import { MacroText } from '@/components/MacroText';
 import { selectTodayGroup, resolveDayFoods, EVERY_DAY_INDEX, DayGroup } from '@/lib/dayPlan';
 
 const mealOrder: MealType[] = ['breakfast', 'snack1', 'lunch', 'snack2', 'dinner', 'snack3'];
@@ -55,12 +56,14 @@ export const DietListEditor = ({ userId }: DietListEditorProps) => {
     ...today.groups.map((g) => g.label).filter((l) => !WEEKDAY_LABELS.some((w) => sameLabel(w, l))),
   ];
 
-  const estimateCalories = async (foodName: string): Promise<number | null> => {
+  // Yiyeceğin makrolarını ve kalorisini AI ile tahmin eder
+  const estimateNutrition = async (foodName: string): Promise<{ calories: number; protein: number | null; carbs: number | null; fat: number | null } | null> => {
     setLookingUp(true);
     try {
       const { data, error } = await supabase.functions.invoke('lookup-calories', { body: { foodName } });
       if (error || data?.error || !data?.calories) return null;
-      return Math.round(data.calories);
+      const grams = (v: unknown) => (typeof v === 'number' && v >= 0 ? v : null);
+      return { calories: Math.round(data.calories), protein: grams(data.protein), carbs: grams(data.carbs), fat: grams(data.fat) };
     } catch {
       return null;
     } finally {
@@ -78,12 +81,14 @@ export const DietListEditor = ({ userId }: DietListEditorProps) => {
       toast({ title: 'Geçersiz kalori', description: 'Kalori için 0 veya daha büyük bir sayı girin.', variant: 'destructive' });
       return;
     }
+    // Makrolar her zaman tahmin edilir; kullanıcının yazdığı kalori korunur
+    const estimate = await estimateNutrition(trimmed);
     if (cal === null) {
-      cal = await estimateCalories(trimmed);
-      if (cal === null) {
-        toast({ title: 'Kalori tahmin edilemedi', description: 'Lütfen kaloriyi kendiniz girin.', variant: 'destructive' });
+      if (!estimate) {
+        toast({ title: 'Besin değerleri tahmin edilemedi', description: 'Lütfen kaloriyi kendiniz girin.', variant: 'destructive' });
         return;
       }
+      cal = estimate.calories;
     }
 
     const everyDay = day === EVERY_DAY;
@@ -91,6 +96,9 @@ export const DietListEditor = ({ userId }: DietListEditorProps) => {
     const ok = await addCustomFood({
       name: trimmed,
       calories: cal,
+      protein: estimate?.protein ?? null,
+      carbs: estimate?.carbs ?? null,
+      fat: estimate?.fat ?? null,
       meal_type: mealType,
       day_label: everyDay ? EVERY_DAY : day,
       day_index: dayIndex,
@@ -168,7 +176,7 @@ export const DietListEditor = ({ userId }: DietListEditorProps) => {
           <div className="flex flex-wrap gap-2">
             <Button type="submit" disabled={busy || !userId || !name.trim()} className="gap-2">
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
-              {lookingUp ? 'Kalori tahmin ediliyor...' : 'Listeye Ekle'}
+              {lookingUp ? 'Besin değerleri tahmin ediliyor...' : 'Listeye Ekle'}
             </Button>
             {customFoods.length > 0 && (
               <Button type="button" variant="outline" onClick={deleteAllCustomFoods} disabled={busy} className="gap-2 text-destructive hover:text-destructive">
@@ -246,12 +254,12 @@ const MealGroups = ({ foods, onDelete }: { foods: CustomFood[]; onDelete: (id: s
   );
 };
 
-const FoodChips = ({ foods, onDelete }: { foods: { id: string; name: string; calories: number }[]; onDelete: (id: string) => void }) => (
+const FoodChips = ({ foods, onDelete }: { foods: CustomFood[]; onDelete: (id: string) => void }) => (
   <div className="flex flex-wrap gap-2">
     {foods.map((food) => (
       <span key={food.id} className="inline-flex items-center gap-1.5 pl-3 pr-1.5 py-1 text-sm bg-secondary text-secondary-foreground rounded-full">
         {food.name}
-        <span className="text-xs text-muted-foreground">{food.calories} kcal</span>
+        <MacroText macros={food} calories={food.calories} layout="inline" className="text-xs" />
         <button
           type="button"
           onClick={() => onDelete(food.id)}

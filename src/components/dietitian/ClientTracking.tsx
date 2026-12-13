@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Loader2, Droplets, Dumbbell, Flame, ListChecks, Repeat, Sparkles } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Loader2, Droplets, Dumbbell, ListChecks, Pencil, Repeat, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -12,6 +12,13 @@ import { useFoodEquivalents } from '@/hooks/useFoodEquivalents';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { addDays, formatDateLong, todayStr } from '@/lib/dates';
 import { splitOptions } from '@/lib/planOptions';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { MacroProgress } from '@/components/MacroProgress';
+import { MacroText } from '@/components/MacroText';
+import { MacroTargetInputs, MacroTargetDraft, fromTargetDraft, toTargetDraft } from '@/components/MacroTargetInputs';
+import { useMacroTargets } from '@/hooks/useMacroTargets';
+import { useToast } from '@/hooks/use-toast';
+import { MACROS, sumMacros } from '@/lib/macros';
 
 const mealTypes: MealType[] = ['breakfast', 'snack1', 'lunch', 'snack2', 'dinner', 'snack3'];
 
@@ -67,6 +74,23 @@ export const ClientTracking = ({ dietitianId, clientId, targetCalories, targetWa
   const [detail, setDetail] = useState<DayDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const { history, loading: weekLoading } = useHistoryData(clientId, 7);
+  const macroTargets = useMacroTargets(clientId);
+  const [targetDraft, setTargetDraft] = useState<MacroTargetDraft | null>(null);
+  const [savingTargets, setSavingTargets] = useState(false);
+  const { toast } = useToast();
+
+  const saveTargets = async () => {
+    if (!targetDraft) return;
+    setSavingTargets(true);
+    const ok = await macroTargets.save(fromTargetDraft(targetDraft));
+    setSavingTargets(false);
+    if (ok) {
+      setTargetDraft(null);
+      toast({ title: 'Makro hedefleri kaydedildi', description: 'Danışan yeni hedefleri ana sayfasında görür.' });
+    } else {
+      toast({ title: 'Hedefler kaydedilemedi', description: 'Lütfen tekrar deneyin.', variant: 'destructive' });
+    }
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -85,12 +109,19 @@ export const ClientTracking = ({ dietitianId, clientId, targetCalories, targetWa
   }, [detail, equivalents.map]);
 
   const totalCalories = detail ? mealTypes.reduce((s, m) => s + detail.foodsByMeal[m].reduce((a, f) => a + f.calories, 0), 0) : 0;
+  const totalMacros = useMemo(() => sumMacros(detail ? mealTypes.flatMap((m) => detail.foodsByMeal[m]) : []), [detail]);
   const weekAvg = useMemo(() => {
     const days = history.filter((d) => d.totalCalories > 0 || d.totalWater > 0 || d.totalExercise > 0);
     const n = Math.max(days.length, 1);
+    // Makro ortalaması yalnızca yemek kaydı olan günler üzerinden alınır
+    const foodDays = history.filter((d) => d.meals.length > 0);
+    const f = Math.max(foodDays.length, 1);
     return {
+      protein: Math.round(foodDays.reduce((s, d) => s + d.macros.protein, 0) / f),
+      carbs: Math.round(foodDays.reduce((s, d) => s + d.macros.carbs, 0) / f),
+      fat: Math.round(foodDays.reduce((s, d) => s + d.macros.fat, 0) / f),
       tracked: days.length,
-      calories: Math.round(days.reduce((s, d) => s + d.totalCalories, 0) / n),
+      calories: Math.round(foodDays.reduce((s, d) => s + d.totalCalories, 0) / f),
       water: Math.round(days.reduce((s, d) => s + d.totalWater, 0) / n),
       exercise: Math.round(days.reduce((s, d) => s + d.totalExercise, 0) / n),
     };
@@ -111,9 +142,24 @@ export const ClientTracking = ({ dietitianId, clientId, targetCalories, targetWa
         <div className="flex justify-center py-8"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
       ) : (
         <>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <MacroProgress
+            current={totalMacros}
+            targets={macroTargets.targets}
+            calories={totalCalories}
+            targetCalories={targetCalories}
+            missing={totalMacros.missing}
+            title="Makrolar"
+            subtitle="Danışanın bu gün aldıkları"
+            action={macroTargets.supported ? (
+              <Button variant="outline" size="sm" className="gap-1.5 shrink-0" onClick={() => setTargetDraft(toTargetDraft(macroTargets.targets))}>
+                <Pencil className="h-3.5 w-3.5" /> Hedefler
+              </Button>
+            ) : undefined}
+            emptyHint={macroTargets.supported ? <span>Makro hedefi verilmemiş</span> : undefined}
+          />
+
+          <div className="grid grid-cols-3 gap-3">
             <Stat icon={ListChecks} label="Liste uyumu" value={adherence && adherence.planned > 0 ? `%${adherence.pct}` : '—'} sub={adherence && adherence.planned > 0 ? `${adherence.done}/${adherence.planned}${adherence.swapped > 0 ? ` · ${adherence.swapped} değişimle` : ''}` : 'plan yok'} />
-            <Stat icon={Flame} label="Kalori" value={`${totalCalories}`} sub={`hedef ${targetCalories}`} />
             <Stat icon={Droplets} label="Su" value={`${detail.waterMl} ml`} sub={`hedef ${targetWaterMl}`} />
             <Stat icon={Dumbbell} label="Egzersiz" value={`${detail.exerciseMin} dk`} sub={`${detail.coffee} kahve · ${detail.tea} çay`} />
           </div>
@@ -158,7 +204,7 @@ export const ClientTracking = ({ dietitianId, clientId, targetCalories, targetWa
                               {swapped ? '⇄' : logged ? '✓' : '○'} {p.name}
                               {swapped && logged && <span className="ml-1 text-[10px] text-sky-700 dark:text-sky-400">değişimle: {logged.name}</span>}
                             </span>
-                            <span className="text-xs text-muted-foreground shrink-0">{p.calories} kcal</span>
+                            <MacroText macros={p} calories={p.calories} />
                           </div>
                         ))}
                       </div>
@@ -186,7 +232,7 @@ export const ClientTracking = ({ dietitianId, clientId, targetCalories, targetWa
                               </DropdownMenuContent>
                             </DropdownMenu>
                           )}
-                          <span className="text-xs text-muted-foreground">{f.calories} kcal</span>
+                          <MacroText macros={f} calories={f.calories} />
                         </span>
                       </div>
                     ))}
@@ -198,6 +244,22 @@ export const ClientTracking = ({ dietitianId, clientId, targetCalories, targetWa
         </>
       )}
 
+      <Dialog open={targetDraft !== null} onOpenChange={(open) => { if (!open) setTargetDraft(null); }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Günlük makro hedefleri</DialogTitle>
+            <DialogDescription>Danışan bu hedefleri ana sayfasındaki makro kartında görür.</DialogDescription>
+          </DialogHeader>
+          {targetDraft && <MacroTargetInputs idPrefix="client-target" value={targetDraft} onChange={setTargetDraft} />}
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setTargetDraft(null)}>Vazgeç</Button>
+            <Button onClick={saveTargets} disabled={savingTargets} className="gap-1.5">
+              {savingTargets && <Loader2 className="h-4 w-4 animate-spin" />} Kaydet
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <Card>
         <CardHeader className="py-3"><CardTitle className="text-sm">Son 7 gün</CardTitle></CardHeader>
         <CardContent className="pt-0">
@@ -205,9 +267,12 @@ export const ClientTracking = ({ dietitianId, clientId, targetCalories, targetWa
             <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
           ) : (
             <div className="grid grid-cols-3 gap-3 text-center">
-              <div><p className="text-lg font-semibold text-foreground">{weekAvg.calories}</p><p className="text-xs text-muted-foreground">kcal/gün</p></div>
+              {MACROS.map((m) => (
+                <div key={m.key}><p className="text-lg font-semibold text-foreground">{weekAvg[m.key]} g</p><p className="text-xs text-muted-foreground">{m.label.toLocaleLowerCase('tr-TR')}/gün</p></div>
+              ))}
               <div><p className="text-lg font-semibold text-foreground">{weekAvg.water}</p><p className="text-xs text-muted-foreground">ml su/gün</p></div>
               <div><p className="text-lg font-semibold text-foreground">{weekAvg.exercise}</p><p className="text-xs text-muted-foreground">dk spor/gün</p></div>
+              <div><p className="text-sm font-medium text-muted-foreground">{weekAvg.calories}</p><p className="text-[11px] text-muted-foreground/70">kcal/gün</p></div>
               <p className="col-span-3 text-[11px] text-muted-foreground">{weekAvg.tracked} günde kayıt var</p>
             </div>
           )}
@@ -217,7 +282,7 @@ export const ClientTracking = ({ dietitianId, clientId, targetCalories, targetWa
   );
 };
 
-const Stat = ({ icon: Icon, label, value, sub }: { icon: typeof Flame; label: string; value: string; sub: string }) => (
+const Stat = ({ icon: Icon, label, value, sub }: { icon: typeof Droplets; label: string; value: string; sub: string }) => (
   <div className="bg-card rounded-xl p-3 shadow-card">
     <div className="flex items-center gap-1.5 text-muted-foreground mb-1"><Icon className="h-3.5 w-3.5" /><span className="text-xs">{label}</span></div>
     <p className="text-lg font-bold text-foreground leading-tight">{value}</p>
