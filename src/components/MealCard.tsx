@@ -7,12 +7,13 @@ import { MealTimeEditor } from '@/components/MealTimeEditor';
 import type { CustomFood } from '@/hooks/useCustomFoods';
 import { splitOptions } from '@/lib/planOptions';
 import { EquivalenceMap, matchPlanRows, normalizeFoodName } from '@/lib/planAdherence';
+import { MacroText } from '@/components/MacroText';
+import { sumMacros } from '@/lib/macros';
 
 interface MealCardProps {
   mealType: MealType;
   /** Diyetisyenin verdiği öğün adı ya da varsayılan ad */
   label: string;
-  calories: number;
   foods: FoodItem[];
   plannedFoods?: CustomFood[];
   /** Diyetisyenin tanımladığı değişimler: plan satırı yerine sayılan yiyecekler */
@@ -49,7 +50,6 @@ const PREVIEW_COUNT = 5;
 export const MealCard = ({
   mealType,
   label,
-  calories,
   foods,
   plannedFoods = [],
   equivalents,
@@ -75,6 +75,7 @@ export const MealCard = ({
       rows,
       pending: rows.filter((r) => !r.logged).map((r) => r.planned),
       calories: option.items.reduce((sum, f) => sum + f.calories, 0),
+      macros: sumMacros(option.items),
     };
   });
   type PlanRow = (typeof options)[number]['rows'][number];
@@ -84,6 +85,9 @@ export const MealCard = ({
   };
   const extras = foods.filter((f) => !matchedIds.has(f.id));
   const hasPlan = plannedFoods.length > 0;
+  // Başlıkta öğünde yenenlerin toplamı görünür
+  const eatenCalories = foods.reduce((sum, f) => sum + f.calories, 0);
+  const eatenMacros = sumMacros(foods);
   const hasAlternatives = options.length > 1;
   // Tek setli öğünde uzun liste kısaltılır; alternatifli öğünde setlerin tamamı görünür
   const collapsible = !hasAlternatives && !expanded;
@@ -110,8 +114,10 @@ export const MealCard = ({
             <h3 className="font-semibold text-foreground">
               {label}
             </h3>
-            <div className="flex items-center gap-2">
-              <p className="text-sm text-muted-foreground">{calories} kcal</p>
+            <div className="flex flex-wrap items-center gap-x-2">
+              {foods.length > 0 && (
+                <MacroText macros={eatenMacros} calories={eatenCalories} layout="inline" className="text-sm" />
+              )}
               <MealTimeEditor
                 scheduledTime={scheduledTime || null}
                 onSave={onUpdateTime}
@@ -145,7 +151,7 @@ export const MealCard = ({
                 {hasAlternatives && (
                   <p className="flex items-center justify-between px-1 text-xs font-semibold text-foreground">
                     <span>Seçenek {optionIndex + 1}</span>
-                    <span className="font-normal text-muted-foreground">{option.calories} kcal</span>
+                    <MacroText macros={option.macros} calories={option.calories} layout="inline" className="font-normal" />
                   </p>
                 )}
                 {option.pending.length > 1 && (
@@ -183,9 +189,7 @@ export const MealCard = ({
                         <span className="block text-[11px] text-muted-foreground truncate">yerine: {substitutesOf(row.planned.name)}</span>
                       ) : null}
                     </span>
-                    <span className="text-xs text-muted-foreground shrink-0">
-                      {(row.logged ?? row.planned).calories} kcal
-                    </span>
+                    <MacroText macros={row.logged ?? row.planned} calories={(row.logged ?? row.planned).calories} />
                   </div>
                 ))}
               </div>
@@ -215,10 +219,8 @@ export const MealCard = ({
               key={food.id}
               className="flex items-center justify-between py-2 px-3 bg-background/50 rounded-xl group animate-scale-in"
             >
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-foreground truncate">{food.name}</p>
-                <p className="text-xs text-muted-foreground">{food.calories} kcal</p>
-              </div>
+              <p className="flex-1 min-w-0 text-sm font-medium text-foreground truncate">{food.name}</p>
+              <MacroText macros={food} calories={food.calories} />
               <button
                 onClick={() => onRemoveFood(food.id)}
                 className="ml-2 p-1.5 rounded-lg opacity-0 group-hover:opacity-100 hover:bg-destructive/10 hover:text-destructive transition-all"

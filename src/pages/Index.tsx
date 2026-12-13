@@ -1,7 +1,9 @@
 import { useState, useEffect, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Header } from '@/components/Header';
-import { CalorieProgress } from '@/components/CalorieProgress';
+import { MacroProgress } from '@/components/MacroProgress';
+import { useMacroTargets } from '@/hooks/useMacroTargets';
+import { sumMacros } from '@/lib/macros';
 import type { NewFood } from '@/hooks/useNutritionData';
 import { QuickStats } from '@/components/QuickStats';
 import { MealCard } from '@/components/MealCard';
@@ -46,9 +48,9 @@ const Index = () => {
     addFoods,
     removeFood,
     getTotalCalories,
-    getMealCalories,
     getMealFoods,
   } = useNutritionData(user?.id);
+  const { targets: macroTargets } = useMacroTargets(user?.id);
 
   const { getScheduleForMeal, updateSchedule, clearSchedule } = useMealSchedules(user?.id);
   const { plannedFoods: customFoods, note: planNote, source: planSource, dayLabel: planDayLabel, mealLabels, hiddenMeals } = useTodayPlan(user?.id);
@@ -63,6 +65,7 @@ const Index = () => {
   const { map: allEquivalents } = useFoodEquivalents(user?.id, !!user);
 
   const totalCalories = getTotalCalories();
+  const totalMacros = useMemo(() => sumMacros(meals.flatMap((m) => m.foods)), [meals]);
   const equivalents = planSource === 'dietitian' ? allEquivalents : undefined;
 
   const adherence = useMemo(
@@ -141,14 +144,22 @@ const Index = () => {
       <Header />
 
       <main className="container max-w-4xl mx-auto px-4 sm:px-6 pt-8 pb-safe space-y-8">
-        {/* Calorie Progress */}
-        <CalorieProgress current={totalCalories} target={targetCalories} />
+        {/* Günün makroları; kalori kartın altında küçük bir satırdır */}
+        <MacroProgress
+          current={totalMacros}
+          targets={macroTargets}
+          calories={totalCalories}
+          targetCalories={targetCalories}
+          missing={totalMacros.missing}
+          subtitle="Bugün aldıklarınız"
+          emptyHint={<Link to="/settings" className="text-primary hover:underline">Makro hedefi belirle</Link>}
+        />
 
         {/* Quick Stats */}
         <QuickStats
-          totalCalories={totalCalories}
+          protein={totalMacros.protein}
+          targetProtein={macroTargets.protein}
           mealsLogged={meals.length}
-          targetCalories={targetCalories}
           adherence={adherence}
         />
 
@@ -206,7 +217,6 @@ const Index = () => {
                 key={mealType}
                 mealType={mealType}
                 label={mealLabel(mealType, mealLabels)}
-                calories={getMealCalories(mealType)}
                 foods={getMealFoods(mealType)}
                 plannedFoods={customFoods.filter((f) => f.meal_type === mealType)}
                 equivalents={equivalents}

@@ -1,11 +1,12 @@
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, ReferenceLine } from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Flame, Dumbbell } from 'lucide-react';
+import { Beef, Dumbbell } from 'lucide-react';
+import { MACROS, Macros, formatMacros } from '@/lib/macros';
 
 interface DayData {
   date: string;
   totalCalories: number;
-  targetCalories: number;
+  macros: Macros;
   totalExercise: number;
 }
 
@@ -17,26 +18,32 @@ export const WeeklyCharts = ({ data }: WeeklyChartsProps) => {
   // Take last 7 days and reverse for chronological order
   const weekData = data.slice(0, 7).reverse().map((day) => ({
     ...day,
+    protein: Math.round(day.macros.protein),
+    carbs: Math.round(day.macros.carbs),
+    fat: Math.round(day.macros.fat),
     dayLabel: new Date(day.date).toLocaleDateString('tr-TR', { weekday: 'short' }),
   }));
 
-  const avgCalories = Math.round(
-    weekData.reduce((sum, d) => sum + d.totalCalories, 0) / weekData.length || 0
-  );
+  // Ortalama yalnızca kayıt girilen günler üzerinden alınır
+  const loggedDays = weekData.filter((d) => d.totalCalories > 0 || d.protein + d.carbs + d.fat > 0);
+  const avg = (pick: (d: (typeof weekData)[number]) => number) =>
+    loggedDays.length ? loggedDays.reduce((sum, d) => sum + pick(d), 0) / loggedDays.length : 0;
+  const avgMacros = { protein: avg((d) => d.protein), carbs: avg((d) => d.carbs), fat: avg((d) => d.fat) };
+  const avgCalories = Math.round(avg((d) => d.totalCalories));
   const totalExercise = weekData.reduce((sum, d) => sum + d.totalExercise, 0);
-  const targetCalories = weekData[0]?.targetCalories || 1500;
 
   return (
     <div className="grid gap-4 sm:grid-cols-2">
-      {/* Calorie Chart */}
+      {/* Makro grafiği */}
       <Card className="glass-card">
         <CardHeader className="pb-2">
           <CardTitle className="flex items-center gap-2 text-base">
-            <Flame className="h-5 w-5 text-orange-500" />
-            Haftalık Kalori
+            <Beef className="h-5 w-5 text-primary" />
+            Haftalık Makrolar
           </CardTitle>
           <p className="text-sm text-muted-foreground">
-            Ortalama: <span className="font-medium text-foreground">{avgCalories} kcal</span>
+            Ortalama: <span className="font-medium text-foreground">{formatMacros(avgMacros)}</span>
+            <span className="text-xs text-muted-foreground/70"> · {avgCalories} kcal</span>
           </p>
         </CardHeader>
         <CardContent className="pt-0">
@@ -62,20 +69,20 @@ export const WeeklyCharts = ({ data }: WeeklyChartsProps) => {
                     borderRadius: '8px',
                   }}
                   labelStyle={{ color: 'hsl(var(--foreground))' }}
-                  formatter={(value: number) => [`${value} kcal`, 'Kalori']}
+                  formatter={(value: number, name: string) => [`${value} g`, name]}
                 />
-                <ReferenceLine 
-                  y={targetCalories} 
-                  stroke="hsl(var(--primary))" 
-                  strokeDasharray="3 3"
-                  strokeOpacity={0.7}
-                />
-                <Bar 
-                  dataKey="totalCalories" 
-                  fill="hsl(var(--primary))" 
-                  radius={[4, 4, 0, 0]}
-                  maxBarSize={40}
-                />
+                <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12 }} />
+                {MACROS.map((m, i) => (
+                  <Bar
+                    key={m.key}
+                    dataKey={m.key}
+                    name={m.label}
+                    stackId="macros"
+                    fill={m.color}
+                    radius={i === MACROS.length - 1 ? [4, 4, 0, 0] : undefined}
+                    maxBarSize={40}
+                  />
+                ))}
               </BarChart>
             </ResponsiveContainer>
           </div>

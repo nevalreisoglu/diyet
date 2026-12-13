@@ -2,12 +2,13 @@ import { useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { MealType } from '@/types/nutrition';
 import { useToast } from '@/hooks/use-toast';
+import type { NewFood } from '@/hooks/useNutritionData';
 
 export const useHistoryMutations = (userId: string | undefined, onSuccess: () => void) => {
   const { toast } = useToast();
 
   const addFoodToDate = useCallback(
-    async (date: string, mealType: MealType, food: { name: string; calories: number }) => {
+    async (date: string, mealType: MealType, food: NewFood) => {
       if (!userId) return;
 
       try {
@@ -45,6 +46,9 @@ export const useHistoryMutations = (userId: string | undefined, onSuccess: () =>
           meal_id: mealId,
           name: food.name,
           calories: food.calories,
+          protein: food.protein ?? null,
+          carbs: food.carbs ?? null,
+          fat: food.fat ?? null,
         });
 
         if (foodError) throw foodError;

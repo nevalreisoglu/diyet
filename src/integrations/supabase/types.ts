@@ -659,6 +659,9 @@ export type Database = {
           id: string
           target_calories: number | null
           target_water_ml: number | null
+          target_carbs_g: number | null
+          target_fat_g: number | null
+          target_protein_g: number | null
           target_weight_kg: number | null
           updated_at: string
           user_id: string
@@ -677,6 +680,9 @@ export type Database = {
           id?: string
           target_calories?: number | null
           target_water_ml?: number | null
+          target_carbs_g?: number | null
+          target_fat_g?: number | null
+          target_protein_g?: number | null
           target_weight_kg?: number | null
           updated_at?: string
           user_id: string
@@ -695,6 +701,9 @@ export type Database = {
           id?: string
           target_calories?: number | null
           target_water_ml?: number | null
+          target_carbs_g?: number | null
+          target_fat_g?: number | null
+          target_protein_g?: number | null
           target_weight_kg?: number | null
           updated_at?: string
           user_id?: string

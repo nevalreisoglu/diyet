@@ -14,6 +14,7 @@ import { useFrequentFoods } from '@/hooks/useFrequentFoods';
 import { useSubscriptionContext } from '@/contexts/SubscriptionContext';
 import { PremiumGate } from '@/components/PremiumGate';
 import { usePhotosAllowed } from '@/contexts/ConsentContext';
+import { MACROS, MacroKey, caloriesFromMacros, parseGrams } from '@/lib/macros';
 
 interface AddFoodDialogProps {
   open: boolean;
@@ -27,16 +28,19 @@ interface AddFoodDialogProps {
 
 type Mode = 'search' | 'photo' | 'voice' | 'barcode';
 
-const defaultQuickFoods = [
-  { name: 'Elma', calories: 95 },
-  { name: 'Muz', calories: 105 },
-  { name: 'Yumurta', calories: 78 },
-  { name: 'Ekmek (1 dilim)', calories: 80 },
-  { name: 'Tavuk göğsü (100g)', calories: 165 },
-  { name: 'Pilav (1 porsiyon)', calories: 200 },
-  { name: 'Salata', calories: 50 },
-  { name: 'Yoğurt (1 kase)', calories: 150 },
+// Standart porsiyonlar için yaklaşık değerler (USDA)
+const defaultQuickFoods: NewFood[] = [
+  { name: 'Elma', calories: 95, protein: 0.5, carbs: 25, fat: 0.3 },
+  { name: 'Muz', calories: 105, protein: 1.3, carbs: 27, fat: 0.4 },
+  { name: 'Yumurta', calories: 78, protein: 6.3, carbs: 0.6, fat: 5.3 },
+  { name: 'Ekmek (1 dilim)', calories: 80, protein: 2.7, carbs: 15, fat: 1 },
+  { name: 'Tavuk göğsü (100g)', calories: 165, protein: 31, carbs: 0, fat: 3.6 },
+  { name: 'Pilav (1 porsiyon)', calories: 200, protein: 4, carbs: 40, fat: 3 },
+  { name: 'Salata', calories: 50, protein: 2, carbs: 8, fat: 1.5 },
+  { name: 'Yoğurt (1 kase)', calories: 150, protein: 8, carbs: 11, fat: 8 },
 ];
+
+const EMPTY_MACROS: Record<MacroKey, string> = { protein: '', carbs: '', fat: '' };
 
 const MAX_SUGGESTIONS = 10;
 const normalize = (s: string) => s.trim().toLocaleLowerCase('tr-TR');
@@ -52,6 +56,7 @@ export const AddFoodDialog = ({
   const [mode, setMode] = useState<Mode>('search');
   const [name, setName] = useState('');
   const [calories, setCalories] = useState('');
+  const [macros, setMacros] = useState(EMPTY_MACROS);
   const [isLookingUp, setIsLookingUp] = useState(false);
   const [lookupInfo, setLookupInfo] = useState<{ portion?: string; confidence?: string; source?: string; cached?: boolean } | null>(null);
   const [originalCalories, setOriginalCalories] = useState<number | null>(null);
@@ -66,6 +71,7 @@ export const AddFoodDialog = ({
       setMode('search');
       setName('');
       setCalories('');
+      setMacros(EMPTY_MACROS);
       setLookupInfo(null);
       setOriginalCalories(null);
     }
@@ -73,12 +79,12 @@ export const AddFoodDialog = ({
 
   const suggestions = useMemo(() => {
     const seen = new Set<string>();
-    const all: { name: string; calories: number; frequent: boolean }[] = [];
+    const all: (NewFood & { frequent: boolean })[] = [];
     for (const f of frequentFoods) {
       const key = normalize(f.name);
       if (seen.has(key)) continue;
       seen.add(key);
-      all.push({ name: f.name, calories: f.calories, frequent: true });
+      all.push({ name: f.name, calories: f.calories, protein: f.protein, carbs: f.carbs, fat: f.fat, frequent: true });
     }
     for (const f of defaultQuickFoods) {
       const key = normalize(f.name);
@@ -106,7 +112,9 @@ export const AddFoodDialog = ({
       if (data?.error) throw new Error(data.error);
 
       if (data?.calories) {
+        const text = (v: unknown) => (typeof v === 'number' ? String(v) : '');
         setCalories(data.calories.toString());
+        setMacros({ protein: text(data.protein), carbs: text(data.carbs), fat: text(data.fat) });
         setOriginalCalories(data.calories);
         setLookupInfo({
           portion: data.portion,
@@ -118,8 +126,8 @@ export const AddFoodDialog = ({
     } catch (error) {
       console.error('Kalori arama hatası:', error);
       toast({
-        title: 'Kalori bulunamadı',
-        description: error instanceof Error ? error.message : 'Kalori araması başarısız oldu',
+        title: 'Besin değerleri bulunamadı',
+        description: error instanceof Error ? error.message : 'Arama başarısız oldu',
         variant: 'destructive',
       });
     } finally {
@@ -127,25 +135,30 @@ export const AddFoodDialog = ({
     }
   };
 
+  const macroValues = { protein: parseGrams(macros.protein), carbs: parseGrams(macros.carbs), fat: parseGrams(macros.fat) };
+  const canSubmit = calories !== '' || MACROS.some((m) => macroValues[m.key] !== null);
+
   const handleSubmit = async (e?: React.FormEvent) => {
     e?.preventDefault();
-    if (!mealType || !name.trim() || !calories) return;
+    if (!mealType || !name.trim() || !canSubmit) return;
 
-    const cal = parseInt(calories);
+    // Kalori boş bırakıldıysa makrolardan hesaplanır
+    const typed = parseInt(calories);
+    const cal = Number.isFinite(typed) ? typed : caloriesFromMacros(macroValues);
     if (originalCalories && cal !== originalCalories && userId) {
       try {
         await supabase.functions.invoke('lookup-calories', {
-          body: { foodName: name.trim(), correctedCalories: cal },
+          body: { foodName: name.trim(), correctedCalories: cal, correctedProtein: macroValues.protein, correctedCarbs: macroValues.carbs, correctedFat: macroValues.fat },
         });
       } catch (err) {
         console.error('Failed to save correction:', err);
       }
     }
-    onAddFood(mealType, { name: name.trim(), calories: cal });
+    onAddFood(mealType, { name: name.trim(), calories: cal, ...macroValues });
     onOpenChange(false);
   };
 
-  const handleQuickAdd = (food: { name: string; calories: number }) => {
+  const handleQuickAdd = (food: NewFood) => {
     if (!mealType) return;
     onAddFood(mealType, food);
     onOpenChange(false);
@@ -180,7 +193,7 @@ export const AddFoodDialog = ({
                 onKeyDown={(e) => {
                   if (e.key !== 'Enter') return;
                   e.preventDefault();
-                  if (calories) handleSubmit();
+                  if (canSubmit) handleSubmit();
                   else handleLookupCalories();
                 }}
                 placeholder="Yiyecek ara veya yaz…"
@@ -278,7 +291,7 @@ export const AddFoodDialog = ({
                     <button
                       key={food.name}
                       type="button"
-                      onClick={() => handleQuickAdd({ name: food.name, calories: food.calories })}
+                      onClick={() => handleQuickAdd({ name: food.name, calories: food.calories, protein: food.protein, carbs: food.carbs, fat: food.fat })}
                       className={`px-3 py-1.5 text-sm rounded-full transition-colors flex items-center gap-1.5 ${
                         food.frequent
                           ? 'bg-primary/10 hover:bg-primary/20 text-primary'
@@ -288,7 +301,7 @@ export const AddFoodDialog = ({
                     >
                       {food.frequent && <TrendingUp className="h-3 w-3" />}
                       {food.name}
-                      <span className="text-xs opacity-60">{food.calories}</span>
+                      {food.protein != null && <span className="text-xs opacity-60">P {Math.round(food.protein)} g</span>}
                     </button>
                   ))}
                 </div>
@@ -297,16 +310,31 @@ export const AddFoodDialog = ({
               {name.trim() && (
                 <form onSubmit={handleSubmit} className="space-y-3 rounded-xl border border-border bg-background/50 p-3">
                   <p className="text-sm text-foreground">
-                    <span className="font-medium">{name.trim()}</span> için kalori
+                    <span className="font-medium">{name.trim()}</span> için besin değerleri
                   </p>
+                  <div className="grid grid-cols-3 gap-2">
+                    {MACROS.map((m) => (
+                      <label key={m.key} className="text-xs text-muted-foreground">
+                        {m.label} (g)
+                        <Input
+                          inputMode="decimal"
+                          value={macros[m.key]}
+                          onChange={(e) => setMacros({ ...macros, [m.key]: e.target.value })}
+                          placeholder="g"
+                          className="bg-background border-input mt-1"
+                        />
+                      </label>
+                    ))}
+                  </div>
                   <div className="flex gap-2">
                     <Input
                       type="number"
                       inputMode="numeric"
                       value={calories}
                       onChange={(e) => setCalories(e.target.value)}
-                      placeholder="kcal"
-                      className="bg-background border-input flex-1"
+                      placeholder="kcal (boşsa makrolardan hesaplanır)"
+                      aria-label="Kalori (kcal)"
+                      className="bg-background border-input flex-1 text-sm"
                     />
                     <Button
                       type="button"
@@ -341,7 +369,7 @@ export const AddFoodDialog = ({
                   <Button
                     type="submit"
                     className="w-full gradient-primary text-primary-foreground hover:opacity-90"
-                    disabled={!calories}
+                    disabled={!canSubmit}
                   >
                     Ekle
                   </Button>

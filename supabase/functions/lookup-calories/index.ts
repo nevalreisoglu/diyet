@@ -6,6 +6,12 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
+// Gram değeri: negatif olmayan sayı, tek ondalık; yoksa null
+const toGrams = (v: unknown): number | null => {
+  const n = typeof v === 'string' ? Number(v) : v;
+  return typeof n === 'number' && Number.isFinite(n) && n >= 0 ? Math.round(n * 10) / 10 : null;
+};
+
 serve(async (req) => {
   console.log("[lookup-calories] Request received:", req.method, req.url);
 
@@ -41,7 +47,17 @@ serve(async (req) => {
     }
 
     const userId = authData.user.id;
-    const { foodName, correctedCalories } = await req.json();
+    const { foodName, correctedCalories, correctedProtein, correctedCarbs, correctedFat } = await req.json();
+
+    // Önbelleğe makrolarla yazar; makro sütunları henüz eklenmemiş veritabanında yalnızca kaloriyi yazar
+    const saveToCache = async (row: Record<string, unknown>, macros: Record<string, number | null>) => {
+      const options = { onConflict: 'user_id,food_name_normalized' };
+      let { error } = await supabaseClient.from('calorie_cache').upsert({ ...row, ...macros }, options);
+      if (error && (error.code === '42703' || error.code === 'PGRST204')) {
+        ({ error } = await supabaseClient.from('calorie_cache').upsert(row, options));
+      }
+      return error;
+    };
 
     if (!foodName || typeof foodName !== 'string') {
       return new Response(
@@ -54,23 +70,21 @@ serve(async (req) => {
 
     // If user is submitting a correction, save to cache and return
     if (correctedCalories && typeof correctedCalories === 'number') {
-      const { error: upsertError } = await supabaseClient
-        .from('calorie_cache')
-        .upsert({
-          user_id: userId,
-          food_name: foodName.trim(),
-          food_name_normalized: normalized,
-          calories: correctedCalories,
-          verified: true,
-          source: 'user',
-        }, { onConflict: 'user_id,food_name_normalized' });
+      const upsertError = await saveToCache({
+        user_id: userId,
+        food_name: foodName.trim(),
+        food_name_normalized: normalized,
+        calories: correctedCalories,
+        verified: true,
+        source: 'user',
+      }, { protein: toGrams(correctedProtein), carbs: toGrams(correctedCarbs), fat: toGrams(correctedFat) });
 
       if (upsertError) {
         console.error("Cache upsert error:", upsertError);
       }
 
       return new Response(
-        JSON.stringify({ calories: correctedCalories, source: 'user', cached: true }),
+        JSON.stringify({ calories: correctedCalories, protein: toGrams(correctedProtein), carbs: toGrams(correctedCarbs), fat: toGrams(correctedFat), source: 'user', cached: true }),
         { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
@@ -78,7 +92,7 @@ serve(async (req) => {
     // Step 1: Check cache for verified value
     const { data: cached } = await supabaseClient
       .from('calorie_cache')
-      .select('calories, source, verified')
+      .select('*')
       .eq('user_id', userId)
       .eq('food_name_normalized', normalized)
       .maybeSingle();
@@ -86,7 +100,7 @@ serve(async (req) => {
     if (cached?.verified) {
       console.log(`Cache hit (verified) for "${foodName}": ${cached.calories}`);
       return new Response(
-        JSON.stringify({ calories: cached.calories, source: cached.source, cached: true }),
+        JSON.stringify({ calories: cached.calories, protein: toGrams(cached.protein), carbs: toGrams(cached.carbs), fat: toGrams(cached.fat), source: cached.source, cached: true }),
         { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
@@ -113,7 +127,7 @@ serve(async (req) => {
           {
             parts: [
               {
-                text: `Sen bir profesyonel beslenme uzmanı ve kalori veritabanısın. Kullanıcı sana bir yiyecek/içecek adı verecek ve sen USDA, Türk Gıda Kompozisyon veritabanı ve güvenilir beslenme kaynaklarına dayalı olarak kalori değerini döndüreceksin.
+                text: `Sen bir profesyonel beslenme uzmanı ve besin değeri veritabanısın. Kullanıcı sana bir yiyecek/içecek adı verecek ve sen USDA, Türk Gıda Kompozisyon veritabanı ve güvenilir beslenme kaynaklarına dayalı olarak o porsiyonun protein, karbonhidrat ve yağ gramlarını ve kalori değerini döndüreceksin.
 
 KURALLAR:
 1. Yanıtını SADECE aşağıdaki JSON formatında ver, başka hiçbir şey yazma.
@@ -144,7 +158,7 @@ STANDART PORSİYON BOYUTLARI:
 - Çay: 200ml (şekersiz)
 - Türk kahvesi: 65ml (1 fincan, şekersiz)
 
-TÜRK YEMEKLERİ REFERANS (100g veya 1 porsiyon):
+TÜRK YEMEKLERİ KALORİ REFERANSI (100g veya 1 porsiyon):
 - Mercimek çorbası (1 kase): 150
 - Kuru fasulye (1 porsiyon 200g): 180
 - İmam bayıldı (1 porsiyon): 170
@@ -175,6 +189,9 @@ Kullanıcı isteği: ${foodName}
 Yanıt formatı (SADECE bu JSON'u döndür):
 {
   "calories": <tam sayı>,
+  "protein": <gram, sayı>,
+  "carbs": <gram, sayı>,
+  "fat": <gram, sayı>,
   "portion": "<porsiyon açıklaması>",
   "confidence": "<high|medium|low>"
 }`
@@ -223,6 +240,7 @@ Yanıt formatı (SADECE bu JSON'u döndür):
     let calories: number | null = null;
     let portion = '';
     let confidence = 'medium';
+    let macros: { protein: number | null; carbs: number | null; fat: number | null } = { protein: null, carbs: null, fat: null };
 
     const candidate = aiData.candidates?.[0];
     console.log("[lookup-calories] finishReason:", candidate?.finishReason, "parts count:", candidate?.content?.parts?.length);
@@ -236,6 +254,7 @@ Yanıt formatı (SADECE bu JSON'u döndür):
         const jsonText = textPart.text.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
         const parsed = JSON.parse(jsonText);
         calories = parsed.calories ?? null;
+        macros = { protein: toGrams(parsed.protein), carbs: toGrams(parsed.carbs), fat: toGrams(parsed.fat) };
         portion = parsed.portion || '';
         confidence = parsed.confidence || 'medium';
         console.log("[lookup-calories] Parsed:", { calories, portion, confidence });
@@ -260,23 +279,21 @@ Yanıt formatı (SADECE bu JSON'u döndür):
     console.log(`AI result for "${foodName}": ${calories} kcal (${portion}, confidence: ${confidence})`);
 
     // Save to cache (unverified)
-    const { error: cacheError } = await supabaseClient
-      .from('calorie_cache')
-      .upsert({
-        user_id: userId,
-        food_name: foodName.trim(),
-        food_name_normalized: normalized,
-        calories,
-        verified: false,
-        source: 'ai',
-      }, { onConflict: 'user_id,food_name_normalized' });
+    const cacheError = await saveToCache({
+      user_id: userId,
+      food_name: foodName.trim(),
+      food_name_normalized: normalized,
+      calories,
+      verified: false,
+      source: 'ai',
+    }, macros);
 
     if (cacheError) {
       console.error("Cache save error:", cacheError);
     }
 
     return new Response(
-      JSON.stringify({ calories, portion, confidence, source: 'ai', cached: false }),
+      JSON.stringify({ calories, ...macros, portion, confidence, source: 'ai', cached: false }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
 

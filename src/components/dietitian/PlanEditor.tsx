@@ -5,7 +5,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { MAX_MEAL_LABEL_LENGTH, MealType, mealLabel, mealTypeIcons } from '@/types/nutrition';
-import { usePlanDay, PlanItem } from '@/hooks/usePlanDay';
+import { usePlanDay, PlanItem, needsEstimate } from '@/hooks/usePlanDay';
+import { MacroText } from '@/components/MacroText';
+import { EMPTY_RANGE, addRanges, caloriesFromMacros, formatMacroRange, hasMacros, macroRange, parseGrams, sumMacros } from '@/lib/macros';
 import { usePlanSuggestions } from '@/hooks/usePlanSuggestions';
 import { addDays, formatDateLong, todayStr } from '@/lib/dates';
 import { MAX_MEAL_OPTIONS, calorieRange, formatRange, splitOptions } from '@/lib/planOptions';
@@ -14,6 +16,15 @@ import { overwriteWarning } from '@/lib/planTemplates';
 import { PlanTemplateActions } from '@/components/dietitian/PlanTemplateActions';
 
 const mealTypes: MealType[] = ['breakfast', 'snack1', 'lunch', 'snack2', 'dinner', 'snack3'];
+
+// Satır düzenleyicisindeki alanlar: makrolar önde, kalori sonda
+const NUTRITION_FIELDS = [
+  { key: 'protein', label: 'Protein g' },
+  { key: 'carbs', label: 'Karb. g' },
+  { key: 'fat', label: 'Yağ g' },
+  { key: 'calories', label: 'kcal' },
+] as const;
+type NutritionDraft = { id: string } & Record<(typeof NUTRITION_FIELDS)[number]['key'], string>;
 
 interface Props {
   dietitianId: string;
@@ -44,7 +55,7 @@ export const PlanEditor = ({ dietitianId, clientId, date, onDateChange }: Props)
   // Henüz yiyecek girilmemiş, yeni açılan alternatif setler (öğün -> set numarası)
   const [openOptions, setOpenOptions] = useState<Partial<Record<MealType, number>>>({});
   const [copyDate, setCopyDate] = useState(addDays(date, 1));
-  const [editingCal, setEditingCal] = useState<{ id: string; value: string } | null>(null);
+  const [editing, setEditing] = useState<NutritionDraft | null>(null);
   const [editingName, setEditingName] = useState<{ mealType: MealType; value: string } | null>(null);
   const [localHidden, setLocalHidden] = useState<MealType[]>(() => readHidden(clientId));
   const listId = useId();
@@ -137,8 +148,26 @@ export const PlanEditor = ({ dietitianId, clientId, date, onDateChange }: Props)
     await plan.copyTo(dates);
   };
 
-  const missingCount = plan.items.filter((i) => !i.calories).length;
+  const startEditing = (it: PlanItem) => {
+    const text = (v: number | null) => (v === null ? '' : String(v));
+    setEditing({ id: it.id, protein: text(it.protein), carbs: text(it.carbs), fat: text(it.fat), calories: it.calories ? String(it.calories) : '' });
+  };
+
+  const saveEditing = async () => {
+    if (!editing) return;
+    const macros = { protein: parseGrams(editing.protein), carbs: parseGrams(editing.carbs), fat: parseGrams(editing.fat) };
+    const typed = parseInt(editing.calories, 10);
+    const calories = Number.isFinite(typed) && typed >= 0 ? typed : caloriesFromMacros(macros);
+    setEditing(null);
+    await plan.updateNutrition(editing.id, { calories, ...macros });
+  };
+
+  const missingCount = plan.items.filter(needsEstimate).length;
   // Alternatifli öğünlerde gün toplamı aralıktır
+  const totalMacroRange = mealTypes.reduce(
+    (acc, m) => addRanges(acc, macroRange(plan.items.filter((i) => i.meal_type === m))),
+    EMPTY_RANGE,
+  );
   const totalRange = mealTypes.reduce(
     (acc, m) => {
       const r = calorieRange(plan.items.filter((i) => i.meal_type === m));
@@ -171,7 +200,7 @@ export const PlanEditor = ({ dietitianId, clientId, date, onDateChange }: Props)
         <div className="flex flex-wrap gap-2 items-center">
           <Button size="sm" onClick={plan.estimateMissing} disabled={plan.saving} className="gap-1.5">
             {plan.saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Calculator className="h-4 w-4" />}
-            Kalorileri hesapla ({missingCount})
+            Besin değerlerini hesapla ({missingCount})
           </Button>
         </div>
       )}
@@ -192,6 +221,7 @@ export const PlanEditor = ({ dietitianId, clientId, date, onDateChange }: Props)
             if (pendingGroup !== undefined && !options.some((o) => o.group === pendingGroup)) options.push({ group: pendingGroup, items: [] });
             const hasAlternatives = options.length > 1;
             const range = calorieRange(items);
+            const mealMacros = macroRange(items);
             const canAddOption = plan.optionsSupported && items.length > 0 && pendingGroup === undefined && options.length < MAX_MEAL_OPTIONS;
             return (
               <Card key={mealType}>
@@ -222,7 +252,8 @@ export const PlanEditor = ({ dietitianId, clientId, date, onDateChange }: Props)
                       <span>{mealTypeIcons[mealType]} {labelOf(mealType)}</span>
                     )}
                     <span className="flex shrink-0 items-center gap-1.5 text-xs font-normal text-muted-foreground">
-                      {range.max > 0 ? `${formatRange(range)} kcal` : ''}
+                      {items.some(hasMacros) && <span className="text-foreground/80 tabular-nums">{formatMacroRange(mealMacros)}</span>}
+                      {range.max > 0 && <span className="text-[10px] text-muted-foreground/70 tabular-nums">{formatRange(range)} kcal</span>}
                       <button type="button" onClick={() => hideMeal(mealType)} disabled={plan.saving} className="p-1 rounded hover:text-destructive hover:bg-destructive/10" aria-label={`${labelOf(mealType)} öğününü kaldır`} title="Öğünü kaldır">
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -244,7 +275,7 @@ export const PlanEditor = ({ dietitianId, clientId, date, onDateChange }: Props)
                           <div className="flex items-center justify-between text-xs font-medium text-foreground">
                             <span>Seçenek {optionIndex + 1}</span>
                             <span className="flex items-center gap-1 font-normal text-muted-foreground">
-                              {optionCal > 0 ? `${optionCal} kcal` : ''}
+                              <MacroText macros={option.items.some(hasMacros) ? sumMacros(option.items) : {}} calories={optionCal} layout="inline" />
                               {option.items.length === 0 && (
                                 <button type="button" onClick={() => setOpenOptions((o) => ({ ...o, [mealType]: undefined }))} className="p-0.5 rounded hover:text-destructive" aria-label={`Seçenek ${optionIndex + 1} vazgeç`}>
                                   <X className="h-3.5 w-3.5" />
@@ -253,33 +284,55 @@ export const PlanEditor = ({ dietitianId, clientId, date, onDateChange }: Props)
                             </span>
                           </div>
                         )}
-                        {option.items.map((it) => (
+                        {option.items.map((it) => editing?.id === it.id ? (
+                          <form
+                            key={it.id}
+                            onSubmit={(e) => { e.preventDefault(); saveEditing(); }}
+                            onKeyDown={(e) => { if (e.key === 'Escape') setEditing(null); }}
+                            className="space-y-1.5 bg-secondary/50 rounded-lg px-2.5 py-2"
+                          >
+                            <p className="text-sm text-foreground truncate">{it.name}</p>
+                            <div className="grid grid-cols-4 gap-1.5">
+                              {NUTRITION_FIELDS.map((f, index) => (
+                                <label key={f.key} className="text-[10px] text-muted-foreground">
+                                  {f.label}
+                                  <Input
+                                    autoFocus={index === 0}
+                                    inputMode="decimal"
+                                    value={editing[f.key]}
+                                    onChange={(e) => setEditing({ ...editing, [f.key]: e.target.value })}
+                                    className="h-7 text-xs text-right px-1.5 mt-0.5"
+                                  />
+                                </label>
+                              ))}
+                            </div>
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[10px] text-muted-foreground">Kalori boşsa makrolardan hesaplanır</span>
+                              <span className="flex gap-1.5">
+                                <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => setEditing(null)}>Vazgeç</Button>
+                                <Button type="submit" size="sm" className="h-7 px-2 text-xs" disabled={plan.saving}>Kaydet</Button>
+                              </span>
+                            </div>
+                          </form>
+                        ) : (
                           <div key={it.id} className="flex items-center gap-2 text-sm bg-secondary/50 rounded-lg px-2.5 py-1.5">
                             <span className="flex-1 min-w-0 truncate text-foreground">{it.name}</span>
-                            {editingCal?.id === it.id ? (
-                              <Input
-                                autoFocus
-                                inputMode="numeric"
-                                value={editingCal.value}
-                                onChange={(e) => setEditingCal({ id: it.id, value: e.target.value })}
-                                onBlur={() => {
-                                  const n = parseInt(editingCal.value, 10);
-                                  if (Number.isFinite(n) && n !== it.calories) plan.updateCalories(it.id, n);
-                                  setEditingCal(null);
-                                }}
-                                onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setEditingCal(null); }}
-                                className="h-6 w-16 text-xs text-right px-1"
-                              />
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => setEditingCal({ id: it.id, value: it.calories ? String(it.calories) : '' })}
-                                className={`text-xs shrink-0 tabular-nums hover:underline ${it.calories ? 'text-muted-foreground' : 'text-amber-600'}`}
-                                title="Kaloriyi düzenle"
-                              >
-                                {it.calories ? `${it.calories} kcal` : '— kcal'}
-                              </button>
-                            )}
+                            <button
+                              type="button"
+                              onClick={() => startEditing(it)}
+                              className="shrink-0 rounded hover:bg-background/60 px-1"
+                              title="Besin değerlerini düzenle"
+                              aria-label={`${it.name} besin değerlerini düzenle`}
+                            >
+                              {needsEstimate(it) && !it.calories ? (
+                                <span className="text-xs text-amber-600">hesaplanmadı</span>
+                              ) : (
+                                <>
+                                  <MacroText macros={it} calories={it.calories} />
+                                  {!hasMacros(it) && <span className="block text-[10px] text-amber-600 text-right">makro yok</span>}
+                                </>
+                              )}
+                            </button>
                             <button type="button" onClick={() => plan.removeItem(it.id)} className="p-0.5 rounded hover:text-destructive" aria-label="Sil">
                               <X className="h-3.5 w-3.5" />
                             </button>
@@ -354,7 +407,10 @@ export const PlanEditor = ({ dietitianId, clientId, date, onDateChange }: Props)
         <CardHeader className="py-3">
           <CardTitle className="text-sm flex items-center justify-between">
             <span className="flex items-center gap-1.5"><StickyNote className="h-4 w-4 text-primary" /> Güne not</span>
-            <span className="text-xs font-normal text-muted-foreground">Toplam {formatRange(totalRange)} kcal{missingCount > 0 ? ` · ${missingCount} satır hesaplanmadı` : ''}</span>
+            <span className="text-xs font-normal text-muted-foreground text-right">
+              <span className="font-medium text-foreground tabular-nums">Toplam {formatMacroRange(totalMacroRange)}</span>
+              <span className="block text-[10px] text-muted-foreground/70 tabular-nums">{formatRange(totalRange)} kcal{missingCount > 0 ? ` · ${missingCount} satır hesaplanmadı` : ''}</span>
+            </span>
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-2 pt-0">

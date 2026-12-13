@@ -1,33 +1,36 @@
-import { Flame, Target, TrendingUp, ListChecks } from 'lucide-react';
+import { Beef, Target, TrendingUp, ListChecks } from 'lucide-react';
 
 interface QuickStatsProps {
-  totalCalories: number;
+  /** Bugün alınan protein (g) */
+  protein: number;
+  /** Günlük protein hedefi (g); yoksa hedef kutusu gösterilmez */
+  targetProtein?: number | null;
   mealsLogged: number;
-  targetCalories: number;
   adherence?: { done: number; planned: number; pct: number } | null;
 }
 
-export const QuickStats = ({ totalCalories, mealsLogged, targetCalories, adherence }: QuickStatsProps) => {
-  const percentage = Math.round((totalCalories / targetCalories) * 100);
+export const QuickStats = ({ protein, targetProtein, mealsLogged, adherence }: QuickStatsProps) => {
   const showAdherence = !!adherence && adherence.planned > 0;
 
   const stats = [
     {
-      icon: Flame,
-      label: 'Kalori',
-      value: totalCalories,
-      suffix: 'kcal',
+      icon: Beef,
+      label: 'Protein',
+      value: Math.round(protein),
+      suffix: 'g',
       color: 'text-accent',
       bgColor: 'bg-accent/10',
     },
-    {
-      icon: Target,
-      label: 'Hedef',
-      value: percentage,
-      suffix: '%',
-      color: 'text-primary',
-      bgColor: 'bg-primary/10',
-    },
+    ...(targetProtein
+      ? [{
+          icon: Target,
+          label: 'Protein hedefi',
+          value: Math.round((protein / targetProtein) * 100),
+          suffix: '%',
+          color: 'text-primary',
+          bgColor: 'bg-primary/10',
+        }]
+      : []),
     {
       icon: TrendingUp,
       label: 'Öğün',
@@ -49,7 +52,7 @@ export const QuickStats = ({ totalCalories, mealsLogged, targetCalories, adheren
   ];
 
   return (
-    <div className={`grid gap-3 ${showAdherence ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}>
+    <div className={`grid gap-3 ${stats.length === 4 ? 'grid-cols-2 sm:grid-cols-4' : stats.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
       {stats.map((stat, index) => (
         <div
           key={stat.label}
