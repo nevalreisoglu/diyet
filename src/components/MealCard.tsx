@@ -6,7 +6,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { MealTimeEditor } from '@/components/MealTimeEditor';
 import type { CustomFood } from '@/hooks/useCustomFoods';
 import { splitOptions } from '@/lib/planOptions';
-import { EquivalenceMap, matchPlanRows, normalizeFoodName } from '@/lib/planAdherence';
+import { EquivalenceMap, matchMealOptions, normalizeFoodName } from '@/lib/planAdherence';
 import { MacroText } from '@/components/MacroText';
 import { sumMacros } from '@/lib/macros';
 
@@ -63,19 +63,20 @@ export const MealCard = ({
 }: MealCardProps) => {
   const [expanded, setExpanded] = useState(false);
 
-  // Her plan satırını günlükteki en fazla bir girdiyle eşleştir; hiçbir setle eşleşmeyenler "ekstra".
-  // Alternatif setler ayrı ayrı eşleştirilir: iki sette de geçen yiyecek ikisinde de işaretli görünür.
+  // Her kayıt, bütün seçenekler içinde en fazla bir plan satırına sayılır: aynı yiyecek iki seçenekte de
+  // geçse bile yalnızca işaretlenen satır işaretli görünür. Hiçbir satırla eşleşmeyenler "ekstra".
+  // Birebir eşleşmeyen satır, aynı öğünde eşdeğeri yenmişse "değişimle uyuldu" sayılır.
   const matchedIds = new Set<string>();
-  const options = splitOptions(plannedFoods).map((option) => {
-    // Birebir eşleşmeyen satır, aynı öğünde eşdeğeri yenmişse "değişimle uyuldu" sayılır
-    const rows = matchPlanRows(option.items, foods, equivalents);
+  const options = matchMealOptions(splitOptions(plannedFoods), foods, equivalents).map((option) => {
+    const { rows } = option;
     rows.forEach((r) => { if (r.logged) matchedIds.add(r.logged.id); });
+    const items = rows.map((r) => r.planned);
     return {
       group: option.group,
       rows,
       pending: rows.filter((r) => !r.logged).map((r) => r.planned),
-      calories: option.items.reduce((sum, f) => sum + f.calories, 0),
-      macros: sumMacros(option.items),
+      calories: items.reduce((sum, f) => sum + f.calories, 0),
+      macros: sumMacros(items),
     };
   });
   type PlanRow = (typeof options)[number]['rows'][number];

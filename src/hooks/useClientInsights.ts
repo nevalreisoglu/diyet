@@ -8,17 +8,18 @@ import { buildEquivalenceMap } from '@/lib/planAdherence';
 import { equivalentsFor, fetchFoodEquivalents } from '@/hooks/useFoodEquivalents';
 import { addDays, todayStr } from '@/lib/dates';
 import { MealLabels, MealType, mealTypeLabels } from '@/types/nutrition';
+import { selectWithPlanItemId } from '@/lib/foodItems';
 
 interface PlanDayRow {
   plan_date: string;
   meal_labels?: unknown;
-  plan_items: { meal_type: string; name: string; option_group?: number | null }[] | null;
+  plan_items: { id?: string; meal_type: string; name: string; option_group?: number | null }[] | null;
 }
 
 interface MealRow {
   meal_date: string;
   meal_type: string;
-  food_items: { name: string; created_at: string | null }[] | null;
+  food_items: { name: string; created_at: string | null; plan_item_id?: string | null }[] | null;
 }
 
 const isMealType = (value: string | null): value is MealType => !!value && value in mealTypeLabels;
@@ -36,13 +37,13 @@ export const fetchInsightInput = async (clientId: string, today = todayStr(), wi
     .order('plan_date');
 
   const [planFull, meals, ownFoods, water, exercise, equivalentRows] = await Promise.all([
-    planQuery('plan_date, meal_labels, plan_items(meal_type, name, option_group)'),
-    supabase
+    planQuery('plan_date, meal_labels, plan_items(id, meal_type, name, option_group)'),
+    selectWithPlanItemId((columns) => supabase
       .from('meals')
-      .select('meal_date, meal_type, food_items(name, created_at)')
+      .select(`meal_date, meal_type, food_items(${columns})`)
       .eq('user_id', clientId)
       .gte('meal_date', start)
-      .lte('meal_date', today),
+      .lte('meal_date', today), 'name, created_at'),
     supabase.from('custom_foods').select('*').eq('user_id', clientId),
     supabase.from('water_intake').select('intake_date').eq('user_id', clientId).gte('intake_date', start).lte('intake_date', today),
     supabase.from('exercise_log').select('exercise_date').eq('user_id', clientId).gte('exercise_date', start).lte('exercise_date', today),
@@ -61,7 +62,7 @@ export const fetchInsightInput = async (clientId: string, today = todayStr(), wi
   const planByDate = new Map<string, InsightPlanRow[]>();
   let mealLabels: MealLabels = {};
   for (const row of planRows) {
-    planByDate.set(row.plan_date, (row.plan_items ?? []).map((i) => ({ meal_type: i.meal_type, name: i.name, option_group: i.option_group ?? 1 })));
+    planByDate.set(row.plan_date, (row.plan_items ?? []).map((i) => ({ id: i.id, meal_type: i.meal_type, name: i.name, option_group: i.option_group ?? 1 })));
     // Sorgu tarihe göre sıralı: en güncel planlı günün öğün adları kalır
     const labels = parseLabels(row.meal_labels);
     if (Object.keys(labels).length > 0) mealLabels = labels;
@@ -71,7 +72,7 @@ export const fetchInsightInput = async (clientId: string, today = todayStr(), wi
   for (const meal of (meals.data ?? []) as unknown as MealRow[]) {
     if (!isMealType(meal.meal_type)) continue;
     const mealType = meal.meal_type;
-    const rows = (meal.food_items ?? []).map((f) => ({ meal_type: mealType, name: f.name, created_at: f.created_at }));
+    const rows = (meal.food_items ?? []).map((f) => ({ meal_type: mealType, name: f.name, created_at: f.created_at, plan_item_id: f.plan_item_id ?? null }));
     logsByDate.set(meal.meal_date, [...(logsByDate.get(meal.meal_date) ?? []), ...rows]);
   }
 
@@ -89,7 +90,7 @@ export const fetchInsightInput = async (clientId: string, today = todayStr(), wi
     const plan = dietitianPlan.length > 0
       ? dietitianPlan
       : own.length > 0
-        ? selectTodayGroup(own, new Date(`${date}T12:00:00`)).foods.map((f) => ({ meal_type: f.meal_type, name: f.name, option_group: 1 }))
+        ? selectTodayGroup(own, new Date(`${date}T12:00:00`)).foods.map((f) => ({ id: f.id, meal_type: f.meal_type, name: f.name, option_group: 1 }))
         : [];
     days.push({ date, plan, logs: logsByDate.get(date) ?? [], hasOtherLog: otherLogDates.has(date) });
   }

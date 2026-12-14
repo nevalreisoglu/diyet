@@ -7,6 +7,8 @@ export interface FoodItem {
   protein?: number;
   carbs?: number;
   fat?: number;
+  /** Listeden işaretlenerek eklendiyse plan satırının kimliği; elle eklenenlerde boş */
+  plan_item_id?: string | null;
 }
 
 export interface MealEntry {

@@ -7,11 +7,12 @@ import { supabase } from '@/integrations/supabase/client';
 import { MealType, MealLabels, mealLabel, mealTypeIcons, FoodItem } from '@/types/nutrition';
 import { fetchPlanForDate, PlanItem } from '@/hooks/usePlanDay';
 import { useHistoryData } from '@/hooks/useHistoryData';
-import { computePlanAdherence, matchPlanRows, normalizeFoodName } from '@/lib/planAdherence';
+import { computePlanAdherence, matchMealOptions, normalizeFoodName } from '@/lib/planAdherence';
 import { useFoodEquivalents } from '@/hooks/useFoodEquivalents';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { addDays, formatDateLong, todayStr } from '@/lib/dates';
 import { splitOptions } from '@/lib/planOptions';
+import { selectWithPlanItemId } from '@/lib/foodItems';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { MacroProgress } from '@/components/MacroProgress';
 import { MacroText } from '@/components/MacroText';
@@ -35,7 +36,7 @@ interface DayDetail {
 
 const fetchDayDetail = async (clientId: string, date: string): Promise<DayDetail> => {
   const [meals, water, exercise, beverages, plan, summary] = await Promise.all([
-    supabase.from('meals').select('meal_type, food_items(id, name, calories, protein, carbs, fat)').eq('user_id', clientId).eq('meal_date', date),
+    selectWithPlanItemId((columns) => supabase.from('meals').select(`meal_type, food_items(${columns})`).eq('user_id', clientId).eq('meal_date', date)),
     supabase.from('water_intake').select('amount_ml').eq('user_id', clientId).eq('intake_date', date),
     supabase.from('exercise_log').select('duration_minutes').eq('user_id', clientId).eq('exercise_date', date),
     supabase.from('beverage_intake').select('beverage_type, cups').eq('user_id', clientId).eq('intake_date', date),
@@ -45,7 +46,7 @@ const fetchDayDetail = async (clientId: string, date: string): Promise<DayDetail
   const foodsByMeal = Object.fromEntries(mealTypes.map((m) => [m, [] as FoodItem[]])) as Record<MealType, FoodItem[]>;
   (meals.data ?? []).forEach((m: any) => {
     const type = m.meal_type as MealType;
-    if (foodsByMeal[type]) foodsByMeal[type] = (m.food_items ?? []).map((f: any) => ({ id: f.id, name: f.name, calories: f.calories, protein: f.protein, carbs: f.carbs, fat: f.fat }));
+    if (foodsByMeal[type]) foodsByMeal[type] = (m.food_items ?? []).map((f: any) => ({ id: f.id, name: f.name, calories: f.calories, protein: f.protein, carbs: f.carbs, fat: f.fat, plan_item_id: f.plan_item_id ?? null }));
   });
   let coffee = 0, tea = 0;
   (beverages.data ?? []).forEach((b: any) => { if (b.beverage_type === 'coffee') coffee += b.cups; else if (b.beverage_type === 'tea') tea += b.cups; });
@@ -180,7 +181,7 @@ export const ClientTracking = ({ dietitianId, clientId, targetCalories, targetWa
               const planned = detail.plan.filter((p) => p.meal_type === mealType);
               if (eaten.length === 0 && planned.length === 0) return null;
               // Her kayıt en fazla bir plan satırına sayılır; hiçbir setle eşleşmeyenler liste dışıdır
-              const options = splitOptions(planned).map((option) => ({ group: option.group, rows: matchPlanRows(option.items, eaten, equivalents.map) }));
+              const options = matchMealOptions(splitOptions(planned), eaten, equivalents.map);
               const matchedIds = new Set(options.flatMap((o) => o.rows.flatMap((r) => (r.logged ? [r.logged.id] : []))));
               const extras = eaten.filter((f) => !matchedIds.has(f.id));
               // "Yerine say" için adaylar: bu öğünde yenmemiş plan satırları (ad başına bir kez)

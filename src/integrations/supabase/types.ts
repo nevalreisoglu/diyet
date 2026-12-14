@@ -350,6 +350,7 @@ export type Database = {
           id: string
           meal_id: string
           name: string
+          plan_item_id: string | null
           protein: number | null
         }
         Insert: {
@@ -360,6 +361,7 @@ export type Database = {
           id?: string
           meal_id: string
           name: string
+          plan_item_id?: string | null
           protein?: number | null
         }
         Update: {
@@ -370,6 +372,7 @@ export type Database = {
           id?: string
           meal_id?: string
           name?: string
+          plan_item_id?: string | null
           protein?: number | null
         }
         Relationships: [
