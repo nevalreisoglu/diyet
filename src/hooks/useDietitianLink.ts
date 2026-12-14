@@ -27,6 +27,9 @@ export const useMyDietitian = (userId: string | undefined) => {
         .select('id, dietitian_id')
         .eq('client_id', userId)
         .eq('status', 'active')
+        // Birden fazla diyetisyen bağlıysa en son bağlanan esas alınır (rıza kayıtlarıyla aynı kural)
+        .order('created_at', { ascending: false })
+        .limit(1)
         .maybeSingle();
       if (!link) {
         setDietitian(null);
