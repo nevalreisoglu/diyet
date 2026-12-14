@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -7,6 +7,22 @@ import { Label } from '@/components/ui/label';
 import { Leaf, Mail, Lock, User } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { KvkkFooterLink } from '@/components/KvkkFooterLink';
+import {
+  MAX_PASSWORD_LENGTH,
+  PASSWORD_HINT,
+  authErrorMessage,
+  checkEmailFormat,
+  checkNewPassword,
+  checkSignupEmail,
+  classifyAuthError,
+  clearAttempts,
+  formatWait,
+  readAttempts,
+  recordFailedAttempt,
+  remainingLockSeconds,
+} from '@/lib/authSecurity';
+
+const MAX_NAME_LENGTH = 60;
 
 const Auth = () => {
   // Tanıtım sayfasındaki düğmeler kayıt formunu (ve diyetisyen seçimini) hazır açar
@@ -17,6 +33,11 @@ const Auth = () => {
   const [displayName, setDisplayName] = useState('');
   const [role, setRole] = useState<'client' | 'dietitian'>(() => (new URLSearchParams(window.location.search).get('role') === 'dietitian' ? 'dietitian' : 'client'));
   const [loading, setLoading] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [emailSuggestion, setEmailSuggestion] = useState<string | null>(null);
+  // Onay bekleyen adres: "onay e-postasını yeniden gönder" düğmesini açar
+  const [unconfirmedEmail, setUnconfirmedEmail] = useState<string | null>(null);
+  const [lockSeconds, setLockSeconds] = useState(() => remainingLockSeconds(readAttempts(), Date.now()));
   const navigate = useNavigate();
   const { toast } = useToast();
 
@@ -36,36 +57,68 @@ const Auth = () => {
     return () => subscription.unsubscribe();
   }, [navigate]);
 
+  // Bekleme süresi geri sayımı
+  useEffect(() => {
+    if (lockSeconds <= 0) return;
+    const timer = setInterval(() => setLockSeconds(remainingLockSeconds(readAttempts(), Date.now())), 1000);
+    return () => clearInterval(timer);
+  }, [lockSeconds]);
+
+  const clearMessages = () => {
+    setFormError(null);
+    setEmailSuggestion(null);
+    setUnconfirmedEmail(null);
+  };
+
   const handleForgotPassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
+    clearMessages();
 
+    const check = checkEmailFormat(email);
+    if (!check.ok) {
+      setFormError(check.message);
+      return;
+    }
+
+    setLoading(true);
     try {
       const redirectTo = `${window.location.origin}/reset-password`;
-      const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
+      const { error } = await supabase.auth.resetPasswordForEmail(check.email, { redirectTo });
 
-      if (error) throw error;
+      if (error) {
+        const kind = classifyAuthError(error);
+        // Yalnızca hesap hakkında bilgi vermeyen hatalar gösterilir
+        if (kind === 'rate_limited' || kind === 'network' || kind === 'invalid_email' || kind === 'captcha') {
+          setFormError(authErrorMessage(error));
+          return;
+        }
+      }
 
+      // Hesap olsa da olmasa da aynı mesaj: adresin kayıtlı olup olmadığı anlaşılmasın
       toast({
-        title: 'E-posta gönderildi!',
-        description: 'Şifre sıfırlama linki e-posta adresinize gönderildi. Lütfen gelen kutunuzu kontrol edin.',
+        title: 'Gelen kutunuzu kontrol edin',
+        description: 'Bu adrese kayıtlı bir hesap varsa şifre sıfırlama bağlantısı gönderildi. Bağlantı bir süre sonra geçersiz olur.',
       });
       setIsForgotPassword(false);
-    } catch (error: any) {
-      const msg = error?.message?.toLowerCase() || '';
-      let errorMessage = 'Bir hata oluştu.';
-      if (msg.includes('rate limit') || msg.includes('over_email_send_rate_limit')) {
-        errorMessage = 'Çok fazla deneme yaptınız. Lütfen birkaç dakika bekleyin.';
-      } else if (msg.includes('invalid email') || msg.includes('unable to validate email')) {
-        errorMessage = 'Geçerli bir e-posta adresi girin.';
-      } else if (error?.message) {
-        errorMessage = error.message;
-      }
-      toast({
-        title: 'Hata',
-        description: errorMessage,
-        variant: 'destructive',
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResendConfirmation = async () => {
+    if (!unconfirmedEmail) return;
+    setLoading(true);
+    try {
+      const { error } = await supabase.auth.resend({
+        type: 'signup',
+        email: unconfirmedEmail,
+        options: { emailRedirectTo: `${window.location.origin}/` },
       });
+      if (error) {
+        setFormError(authErrorMessage(error));
+        return;
+      }
+      toast({ title: 'Onay e-postası gönderildi', description: 'Gelen kutunuzu ve gereksiz (spam) klasörünü kontrol edin.' });
     } finally {
       setLoading(false);
     }
@@ -73,27 +126,49 @@ const Auth = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    clearMessages();
+
+    if (isLogin) {
+      const wait = remainingLockSeconds(readAttempts(), Date.now());
+      if (wait > 0) {
+        setLockSeconds(wait);
+        return;
+      }
+    }
+
+    const emailCheck = isLogin ? checkEmailFormat(email) : checkSignupEmail(email);
+    if (!emailCheck.ok) {
+      setFormError(emailCheck.message);
+      setEmailSuggestion(emailCheck.suggestion ?? null);
+      return;
+    }
+    const cleanEmail = emailCheck.email;
+
+    if (!password) {
+      setFormError('Şifrenizi girin.');
+      return;
+    }
+
+    if (!isLogin) {
+      const passwordError = checkNewPassword(password, cleanEmail);
+      if (passwordError) {
+        setFormError(passwordError);
+        return;
+      }
+    }
+
     setLoading(true);
 
     try {
       if (isLogin) {
-        const { data, error } = await supabase.auth.signInWithPassword({
-          email,
+        const { error } = await supabase.auth.signInWithPassword({
+          email: cleanEmail,
           password,
         });
 
-        if (error) {
-          if (error.message?.toLowerCase().includes('email not confirmed')) {
-            toast({
-              title: 'E-posta onaylanmamış',
-              description: 'Lütfen e-posta kutunuzu kontrol edin ve onay linkine tıklayın.',
-              variant: 'destructive',
-            });
-            return;
-          }
-          throw error;
-        }
+        if (error) throw error;
 
+        clearAttempts();
         toast({
           title: 'Hoş geldiniz!',
           description: 'Başarıyla giriş yaptınız.',
@@ -102,12 +177,12 @@ const Auth = () => {
         const redirectUrl = `${window.location.origin}/`;
 
         const { data, error } = await supabase.auth.signUp({
-          email,
+          email: cleanEmail,
           password,
           options: {
             emailRedirectTo: redirectUrl,
             data: {
-              display_name: displayName,
+              display_name: displayName.trim().slice(0, MAX_NAME_LENGTH),
               role,
             },
           },
@@ -115,61 +190,74 @@ const Auth = () => {
 
         if (error) throw error;
 
-        // E-posta onayı gerekiyorsa kullanıcıyı bilgilendir
-        if (data.session === null && data.user?.email_confirmed_at === null) {
-          toast({
-            title: 'Hesap oluşturuldu!',
-            description: 'E-posta adresinize bir onay linki gönderdik. Lütfen e-postanızı kontrol edin.',
-          });
-        } else {
+        if (data.session) {
           toast({
             title: 'Hesap oluşturuldu!',
             description: 'Başarıyla kayıt oldunuz.',
           });
+        } else {
+          // E-posta onayı açıkken: adres zaten kayıtlı olsa da aynı mesaj gösterilir
+          toast({
+            title: 'E-postanızı onaylayın',
+            description: 'Adresinize bir onay bağlantısı gönderdik. Bağlantıya dokunduktan sonra giriş yapabilirsiniz.',
+          });
+          setPassword('');
+          setIsLogin(true);
         }
       }
-    } catch (error: any) {
-      console.error('Auth error:', error);
-      console.log('Full error details:', JSON.stringify(error, null, 2));
-      let errorMessage = 'Bir hata oluştu.';
-      
-      const msg = error?.message?.toLowerCase() || '';
-      const code = error?.code || '';
-      
-      // Check for specific error conditions based on actual error message/code
-      if (msg.includes('email not confirmed')) {
-        errorMessage = 'E-postanız onaylanmamış. Lütfen e-posta kutunuzu kontrol edin.';
-      } else if (msg.includes('invalid login credentials') || code === 'invalid_credentials') {
-        errorMessage = 'E-posta veya şifre hatalı.';
-      } else if (
-        msg.includes('user already registered') || 
-        msg.includes('already been registered') || 
-        code === 'user_already_exists' ||
-        code === 'email_exists'
-      ) {
-        errorMessage = 'Bu e-posta adresi zaten kayıtlı. Lütfen giriş yapın.';
-      } else if (msg.includes('password should be at least') || msg.includes('password') || code === 'weak_password') {
-        errorMessage = 'Şifre en az 6 karakter olmalıdır.';
-      } else if (msg.includes('invalid email') || msg.includes('unable to validate email') || code === 'validation_failed') {
-        errorMessage = 'Geçerli bir e-posta adresi girin.';
-      } else if (msg.includes('signup is disabled') || code === 'signup_disabled') {
-        errorMessage = 'Kayıt şu anda devre dışı.';
-      } else if (msg.includes('email rate limit') || code === 'over_email_send_rate_limit') {
-        errorMessage = 'Çok fazla deneme yaptınız. Lütfen birkaç dakika bekleyin.';
-      } else if (error?.message) {
-        // Show the actual error message for debugging
-        errorMessage = error.message;
-      }
+    } catch (error: unknown) {
+      const kind = classifyAuthError(error);
 
-      toast({
-        title: 'Hata',
-        description: errorMessage,
-        variant: 'destructive',
-      });
+      if (isLogin && kind === 'invalid_credentials') {
+        const state = recordFailedAttempt();
+        setLockSeconds(remainingLockSeconds(state, Date.now()));
+      }
+      if (kind === 'email_not_confirmed') {
+        setUnconfirmedEmail(cleanEmail);
+      }
+      setFormError(authErrorMessage(error));
     } finally {
       setLoading(false);
     }
   };
+
+  const switchMode = (next: () => void) => {
+    clearMessages();
+    setPassword('');
+    next();
+  };
+
+  const messages = (
+    <>
+      {formError && (
+        <div role="alert" className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
+          <p>{formError}</p>
+          {emailSuggestion && (
+            <button
+              type="button"
+              onClick={() => {
+                setEmail(emailSuggestion);
+                clearMessages();
+              }}
+              className="mt-1 font-medium underline"
+            >
+              Evet, {emailSuggestion} olarak düzelt
+            </button>
+          )}
+          {unconfirmedEmail && (
+            <button type="button" onClick={handleResendConfirmation} disabled={loading} className="mt-1 font-medium underline">
+              Onay e-postasını yeniden gönder
+            </button>
+          )}
+        </div>
+      )}
+      {isLogin && !isForgotPassword && lockSeconds > 0 && (
+        <p role="status" className="rounded-xl border border-border bg-secondary/50 p-3 text-sm text-foreground">
+          Çok fazla hatalı deneme yapıldı. {formatWait(lockSeconds)} sonra yeniden deneyebilirsiniz. Şifrenizi hatırlamıyorsanız "Şifremi Unuttum"u kullanın.
+        </p>
+      )}
+    </>
+  );
 
   return (
     <div className="min-h-screen bg-background gradient-hero flex items-center justify-center p-4">
@@ -190,7 +278,7 @@ const Auth = () => {
 
         <div className="bg-card rounded-2xl p-6 shadow-card animate-slide-up">
           {isForgotPassword ? (
-            <form onSubmit={handleForgotPassword} className="space-y-4">
+            <form onSubmit={handleForgotPassword} noValidate className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="email" className="text-foreground">
                   E-posta
@@ -204,10 +292,17 @@ const Auth = () => {
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="ornek@email.com"
                     required
+                    autoComplete="email"
+                    inputMode="email"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    maxLength={254}
                     className="pl-10 bg-background border-input"
                   />
                 </div>
               </div>
+
+              {messages}
 
               <Button
                 type="submit"
@@ -218,7 +313,7 @@ const Auth = () => {
               </Button>
             </form>
           ) : (
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmit} noValidate className="space-y-4">
               {!isLogin && (
                 <div className="space-y-2">
                   <Label className="text-foreground">Hesap türü</Label>
@@ -256,6 +351,8 @@ const Auth = () => {
                       value={displayName}
                       onChange={(e) => setDisplayName(e.target.value)}
                       placeholder={role === 'dietitian' ? 'Adınız Soyadınız' : 'Takma adınız'}
+                    autoComplete={role === 'dietitian' ? 'name' : 'nickname'}
+                    maxLength={MAX_NAME_LENGTH}
                       className="pl-10 bg-background border-input"
                     />
                   </div>
@@ -278,6 +375,11 @@ const Auth = () => {
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="ornek@email.com"
                     required
+                    autoComplete="email"
+                    inputMode="email"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    maxLength={254}
                     className="pl-10 bg-background border-input"
                   />
                 </div>
@@ -291,7 +393,7 @@ const Auth = () => {
                   {isLogin && (
                     <button
                       type="button"
-                      onClick={() => setIsForgotPassword(true)}
+                      onClick={() => switchMode(() => setIsForgotPassword(true))}
                       className="text-xs text-primary hover:underline"
                     >
                       Şifremi Unuttum
@@ -307,16 +409,20 @@ const Auth = () => {
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••"
                     required
-                    minLength={6}
+                    autoComplete={isLogin ? 'current-password' : 'new-password'}
+                    maxLength={MAX_PASSWORD_LENGTH}
                     className="pl-10 bg-background border-input"
                   />
                 </div>
+                {!isLogin && <p className="text-xs text-muted-foreground">{PASSWORD_HINT}</p>}
               </div>
+
+              {messages}
 
               <Button
                 type="submit"
                 className="w-full gradient-primary text-primary-foreground hover:opacity-90"
-                disabled={loading}
+                disabled={loading || (isLogin && lockSeconds > 0)}
               >
                 {loading ? 'Yükleniyor...' : isLogin ? 'Giriş Yap' : 'Kayıt Ol'}
               </Button>
@@ -327,7 +433,7 @@ const Auth = () => {
             {isForgotPassword ? (
               <button
                 type="button"
-                onClick={() => setIsForgotPassword(false)}
+                onClick={() => switchMode(() => setIsForgotPassword(false))}
                 className="text-sm text-primary hover:underline"
               >
                 Giriş sayfasına dön
@@ -335,7 +441,7 @@ const Auth = () => {
             ) : (
               <button
                 type="button"
-                onClick={() => setIsLogin(!isLogin)}
+                onClick={() => switchMode(() => setIsLogin(!isLogin))}
                 className="text-sm text-primary hover:underline"
               >
                 {isLogin

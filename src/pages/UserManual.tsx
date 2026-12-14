@@ -288,6 +288,10 @@ const clientGuide: Guide = {
           desc: 'Uygulamada ve diyetisyeninizin listesinde görünen adınızdır. Gerçek adınızı yazmanız gerekmez.',
         },
         {
+          name: 'Giriş ve Şifre',
+          desc: 'Kayıt olurken kendi e-posta adresinizi kullanın; geçici adresler kabul edilmez. Şifreniz en az 8 karakter olmalı, içinde en az bir harf ve bir rakam bulunmalıdır. Şifrenizi unutursanız giriş ekranındaki "Şifremi Unuttum" ile e-postanıza sıfırlama bağlantısı isteyin. Şifrenizi değiştirdiğinizde diğer cihazlardaki oturumlarınız kapanır. Art arda hatalı şifre girilirse giriş kısa bir süre bekletilir.',
+        },
+        {
           name: 'Kaydetmeyi Unutmayın',
           desc: 'Hedefler, kilo, fiziksel bilgiler ve takma ad, sayfanın en altındaki "Kaydet" düğmesine dokununca kaydedilir.',
         },
@@ -503,11 +507,15 @@ const dietitianGuide: Guide = {
       value: 'privacy',
       icon: ShieldCheck,
       title: 'Ayarlar ve Gizlilik',
-      description: 'Görünen adınız, KVKK ve ortak danışanlar',
+      description: 'Görünen adınız, giriş, KVKK ve ortak danışanlar',
       items: [
         {
           name: 'Görünen Adınız',
           desc: 'Ayarlar → Profil Bilgileri bölümündeki ad, danışanlarınızın Diyetisyenim kartında ve raporlarda görünür. Değiştirdikten sonra sayfanın altındaki "Kaydet"e dokunun.',
+        },
+        {
+          name: 'Giriş ve Şifre',
+          desc: 'Kayıt olurken kendi e-posta adresinizi kullanın; geçici adresler kabul edilmez. Şifreniz en az 8 karakter olmalı, içinde en az bir harf ve bir rakam bulunmalıdır. Şifrenizi unutursanız giriş ekranındaki "Şifremi Unuttum" ile e-postanıza sıfırlama bağlantısı isteyin. Şifrenizi değiştirdiğinizde diğer cihazlardaki oturumlarınız kapanır. Art arda hatalı şifre girilirse giriş kısa bir süre bekletilir.',
         },
         {
           name: 'KVKK İletişim Bilginiz',
