@@ -6,12 +6,21 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Leaf, Lock } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { MAX_PASSWORD_LENGTH, PASSWORD_HINT, authErrorMessage, checkNewPassword } from '@/lib/authSecurity';
+
+// Supabase, süresi dolmuş ya da kullanılmış bağlantıda hatayı adresin sonuna yazar
+const linkHasError = () => {
+  const params = new URLSearchParams(window.location.hash.replace(/^#/, '') || window.location.search);
+  return Boolean(params.get('error') || params.get('error_code'));
+};
 
 const ResetPassword = () => {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [isReady, setIsReady] = useState(false);
+  const [linkInvalid, setLinkInvalid] = useState(linkHasError);
+  const [email, setEmail] = useState('');
   const navigate = useNavigate();
   const { toast } = useToast();
 
@@ -20,6 +29,7 @@ const ResetPassword = () => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === 'PASSWORD_RECOVERY') {
         setIsReady(true);
+        setEmail(session?.user?.email ?? '');
       } else if (event === 'SIGNED_IN' && session) {
         // Eğer zaten oturum açıksa ve PASSWORD_RECOVERY değilse ana sayfaya yönlendir
         // Bu durumu PASSWORD_RECOVERY'den önce yakalamaktan kaçınmak için
@@ -31,10 +41,21 @@ const ResetPassword = () => {
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (session) {
         setIsReady(true);
+        setEmail(session.user?.email ?? '');
       }
     });
 
-    return () => subscription.unsubscribe();
+    // Bağlantı geçersizse oturum hiç açılmaz; sonsuza kadar "Yükleniyor" göstermeyelim
+    const timer = setTimeout(() => {
+      supabase.auth.getSession().then(({ data: { session } }) => {
+        if (!session) setLinkInvalid(true);
+      });
+    }, 5000);
+
+    return () => {
+      clearTimeout(timer);
+      subscription.unsubscribe();
+    };
   }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -49,10 +70,11 @@ const ResetPassword = () => {
       return;
     }
 
-    if (password.length < 6) {
+    const passwordError = checkNewPassword(password, email);
+    if (passwordError) {
       toast({
         title: 'Hata',
-        description: 'Şifre en az 6 karakter olmalıdır.',
+        description: passwordError,
         variant: 'destructive',
       });
       return;
@@ -65,25 +87,19 @@ const ResetPassword = () => {
 
       if (error) throw error;
 
+      // Şifre değişince diğer cihazlardaki oturumlar kapanır (şifreyi ele geçiren biri içeride kalmasın)
+      await supabase.auth.signOut({ scope: 'others' }).catch(() => undefined);
+
       toast({
         title: 'Şifre güncellendi!',
         description: 'Şifreniz başarıyla değiştirildi. Yönlendiriliyorsunuz...',
       });
 
       setTimeout(() => navigate('/'), 1500);
-    } catch (error: any) {
-      const msg = error?.message?.toLowerCase() || '';
-      let errorMessage = 'Bir hata oluştu.';
-      if (msg.includes('password should be at least') || msg.includes('weak_password')) {
-        errorMessage = 'Şifre en az 6 karakter olmalıdır.';
-      } else if (msg.includes('same password')) {
-        errorMessage = 'Yeni şifre mevcut şifrenizden farklı olmalıdır.';
-      } else if (error?.message) {
-        errorMessage = error.message;
-      }
+    } catch (error: unknown) {
       toast({
         title: 'Hata',
-        description: errorMessage,
+        description: authErrorMessage(error),
         variant: 'destructive',
       });
     } finally {
@@ -103,12 +119,21 @@ const ResetPassword = () => {
         </div>
 
         <div className="bg-card rounded-2xl p-6 shadow-card animate-slide-up">
-          {!isReady ? (
+          {!isReady && linkInvalid ? (
+            <div className="space-y-4 text-center">
+              <p className="text-sm text-foreground">
+                Bu bağlantının süresi dolmuş ya da daha önce kullanılmış. Giriş ekranındaki "Şifremi Unuttum" ile yeni bir bağlantı isteyebilirsiniz.
+              </p>
+              <Button className="w-full gradient-primary text-primary-foreground hover:opacity-90" onClick={() => navigate('/auth')}>
+                Giriş ekranına dön
+              </Button>
+            </div>
+          ) : !isReady ? (
             <div className="text-center py-4 text-muted-foreground">
               Yükleniyor...
             </div>
           ) : (
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmit} noValidate className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="password" className="text-foreground">
                   Yeni Şifre
@@ -122,7 +147,8 @@ const ResetPassword = () => {
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••"
                     required
-                    minLength={6}
+                    autoComplete="new-password"
+                    maxLength={MAX_PASSWORD_LENGTH}
                     className="pl-10 bg-background border-input"
                   />
                 </div>
@@ -141,11 +167,14 @@ const ResetPassword = () => {
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="••••••••"
                     required
-                    minLength={6}
+                    autoComplete="new-password"
+                    maxLength={MAX_PASSWORD_LENGTH}
                     className="pl-10 bg-background border-input"
                   />
                 </div>
               </div>
+
+              <p className="text-xs text-muted-foreground">{PASSWORD_HINT}</p>
 
               <Button
                 type="submit"
