@@ -222,7 +222,7 @@ const Index = () => {
                 equivalents={equivalents}
                 scheduledTime={getScheduleForMeal(mealType)}
                 onAddFood={() => handleOpenAddFood(mealType)}
-                onAddPlannedFoods={(list) => addFoods(mealType, list.map((f) => ({ name: f.name, calories: f.calories, protein: f.protein, carbs: f.carbs, fat: f.fat })))}
+                onAddPlannedFoods={(list) => addFoods(mealType, list.map((f) => ({ name: f.name, calories: f.calories, protein: f.protein, carbs: f.carbs, fat: f.fat, plan_item_id: f.id })))}
                 onRemoveFood={(foodId) => removeFood(mealType, foodId)}
                 onUpdateTime={(time) => updateSchedule(mealType, time)}
                 onClearTime={() => clearSchedule(mealType)}

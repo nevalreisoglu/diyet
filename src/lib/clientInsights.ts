@@ -42,12 +42,15 @@ export interface Insight {
 }
 
 export interface InsightPlanRow {
+  id?: string;
   meal_type: string | null;
   name: string;
   option_group?: number | null;
 }
 
 export interface InsightLogRow {
+  /** Listeden işaretlendiyse plan satırının kimliği */
+  plan_item_id?: string | null;
   meal_type: MealType;
   name: string;
   /** Kayıt anı (ISO). Yeme saati değil, kaydın girildiği saattir. */

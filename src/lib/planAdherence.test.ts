@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildEquivalenceMap, computePlanAdherence, matchPlanRows } from '@/lib/planAdherence';
+import { buildEquivalenceMap, computePlanAdherence, matchMealOptions, matchPlanRows } from '@/lib/planAdherence';
 import { MealType } from '@/types/nutrition';
 
 const plan = [
@@ -87,5 +87,44 @@ describe('buildEquivalenceMap', () => {
       { planned_name_normalized: '', substitute_name_normalized: 'x' },
     ]);
     expect([...map.entries()].map(([k, v]) => [k, [...v]])).toEqual([['köfte', ['tavuk']]]);
+  });
+});
+
+describe('matchMealOptions', () => {
+  const options = [
+    { group: 1, items: [{ id: 'a1', name: 'Simit' }] },
+    { group: 2, items: [{ id: 'b1', name: 'Lavaş' }, { id: 'b2', name: '1 yumurta' }, { id: 'b3', name: 'Lor' }] },
+    { group: 3, items: [{ id: 'c1', name: '1 yumurta' }, { id: 'c2', name: '100 gr lor' }] },
+  ];
+  const ticks = (result: ReturnType<typeof matchMealOptions>) =>
+    result.flatMap((o) => o.rows.filter((r) => r.logged).map((r) => (r.planned as { id: string }).id));
+
+  it('listeden işaretlenen kayıt yalnızca kendi satırını işaretler', () => {
+    const logs = [{ name: 'Lavaş', plan_item_id: 'b1' }, { name: '1 yumurta', plan_item_id: 'b2' }];
+    expect(ticks(matchMealOptions(options, logs))).toEqual(['b1', 'b2']);
+  });
+
+  it('başka seçenekteki aynı adlı satır işaretlenirse o satır işaretli görünür', () => {
+    const logs = [{ name: 'Lavaş', plan_item_id: 'b1' }, { name: '1 yumurta', plan_item_id: 'c1' }];
+    expect(ticks(matchMealOptions(options, logs))).toEqual(['b1', 'c1']);
+  });
+
+  it('aynı yiyecek iki seçenekte ayrı ayrı işaretlenebilir', () => {
+    const logs = [{ name: '1 yumurta', plan_item_id: 'b2' }, { name: '1 yumurta', plan_item_id: 'c1' }];
+    expect(ticks(matchMealOptions(options, logs))).toEqual(['b2', 'c1']);
+  });
+
+  it('elle eklenen kayıt tek satıra, en çok tutulan seçeneğe sayılır', () => {
+    const logs = [{ name: '100 gr lor', plan_item_id: 'c2' }, { name: '1 Yumurta' }];
+    expect(ticks(matchMealOptions(options, logs))).toEqual(['c1', 'c2']);
+  });
+
+  it('etiketsiz eski kayıtlar iki seçenekte birden işaretli görünmez', () => {
+    const logs = [{ name: 'Lavaş' }, { name: '1 yumurta' }, { name: 'Lor' }];
+    expect(ticks(matchMealOptions(options, logs))).toEqual(['b1', 'b2', 'b3']);
+  });
+
+  it('plan satırı silinmişse kayıt ada göre eşleşir', () => {
+    expect(ticks(matchMealOptions(options, [{ name: 'Simit', plan_item_id: 'silinmis' }]))).toEqual(['a1']);
   });
 });

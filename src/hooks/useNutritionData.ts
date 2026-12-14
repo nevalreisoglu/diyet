@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { MealType, FoodItem } from '@/types/nutrition';
 import { useToast } from '@/hooks/use-toast';
+import { insertWithPlanItemId, selectWithPlanItemId } from '@/lib/foodItems';
 
 interface MealWithFoods {
   id: string;
@@ -15,6 +16,8 @@ export interface NewFood {
   protein?: number | null;
   carbs?: number | null;
   fat?: number | null;
+  /** Listeden işaretlenen satırın kimliği; elle eklenen yiyecekte verilmez */
+  plan_item_id?: string | null;
 }
 
 export const useNutritionData = (userId: string | undefined) => {
@@ -29,15 +32,15 @@ export const useNutritionData = (userId: string | undefined) => {
     if (!userId) return;
 
     try {
-      const { data: mealsData, error: mealsError } = await supabase
+      const { data: mealsData, error: mealsError } = await selectWithPlanItemId((columns) => supabase
         .from('meals')
-        .select('id, meal_type, food_items(id, name, calories, protein, carbs, fat)')
+        .select(`id, meal_type, food_items(${columns})`)
         .eq('user_id', userId)
-        .eq('meal_date', today);
+        .eq('meal_date', today));
 
       if (mealsError) throw mealsError;
 
-      const formattedMeals: MealWithFoods[] = (mealsData || []).map((meal) => ({
+      const formattedMeals: MealWithFoods[] = (mealsData || []).map((meal: any) => ({
         id: meal.id,
         meal_type: meal.meal_type as MealType,
         foods: (meal.food_items || []).map((food: any) => ({
@@ -47,6 +50,7 @@ export const useNutritionData = (userId: string | undefined) => {
           protein: food.protein,
           carbs: food.carbs,
           fat: food.fat,
+          plan_item_id: food.plan_item_id ?? null,
         })),
       }));
 
@@ -107,7 +111,8 @@ export const useNutritionData = (userId: string | undefined) => {
           mealId = newMeal.id;
         }
 
-        const { error: foodError } = await supabase.from('food_items').insert(
+        const { error: foodError } = await insertWithPlanItemId(
+          (rows) => supabase.from('food_items').insert(rows as any),
           foods.map((food) => ({
             meal_id: mealId,
             name: food.name,
@@ -115,6 +120,7 @@ export const useNutritionData = (userId: string | undefined) => {
             protein: food.protein ?? null,
             carbs: food.carbs ?? null,
             fat: food.fat ?? null,
+            plan_item_id: food.plan_item_id ?? null,
           }))
         );
 
