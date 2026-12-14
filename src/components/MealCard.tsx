@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Plus, X, ChevronDown, ChevronUp, ListPlus, Repeat } from 'lucide-react';
+import { Plus, X, ChevronDown, ChevronUp, ListPlus, Check } from 'lucide-react';
 import { MealType, mealTypeIcons, FoodItem } from '@/types/nutrition';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -184,10 +184,10 @@ export const MealCard = ({
                       <span className="block text-sm font-medium text-foreground truncate">{row.planned.name}</span>
                       {row.swapped && row.logged ? (
                         <span className="flex items-center gap-1 text-[11px] text-sky-700 dark:text-sky-400 truncate">
-                          <Repeat className="h-3 w-3 shrink-0" /> değişimle uyuldu: {row.logged.name}
+                          <Check className="h-3 w-3 shrink-0" /> {row.logged.name} yendi, plana uygun
                         </span>
                       ) : !row.logged && substitutesOf(row.planned.name) ? (
-                        <span className="block text-[11px] text-muted-foreground truncate">yerine: {substitutesOf(row.planned.name)}</span>
+                        <span className="block text-[11px] text-muted-foreground truncate">yerine {substitutesOf(row.planned.name)} de olur</span>
                       ) : null}
                     </span>
                     <MacroText macros={row.logged ?? row.planned} calories={(row.logged ?? row.planned).calories} />

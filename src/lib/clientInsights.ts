@@ -378,7 +378,7 @@ const swapPattern = (withAdherence: DayStat[]): { insight: Insight | null; total
     total,
     insight: {
       kind: 'swaps',
-      text: `Değişimle uyum: ${top.map((p) => `${p.planned} yerine ${p.substitute} (${p.dates.length} kez)`).join('; ')}.`,
+      text: `Plana uygun sayılanlar: ${top.map((p) => `${p.planned} yerine ${p.substitute} (${p.dates.length} kez)`).join('; ')}.`,
       severity: 'low',
       evidence: top
         .flatMap((p) => p.dates.map((date) => ({ date, detail: `${p.planned} yerine ${p.substitute}` })))

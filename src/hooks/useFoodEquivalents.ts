@@ -13,8 +13,6 @@ export interface FoodEquivalent {
   created_at: string;
 }
 
-export type EquivalentScope = 'client' | 'all';
-
 // Oturumdaki kullanıcının görebildiği eşdeğerlikler (RLS): diyetisyen kendi tanımladıklarını,
 // danışan diyetisyeninin kendisi için geçerli olanlarını görür. Tablo henüz kurulmamışsa boş döner.
 export const fetchFoodEquivalents = async (): Promise<FoodEquivalent[]> => {
@@ -53,10 +51,12 @@ export const useFoodEquivalents = (clientId?: string, enabled = true) => {
   const applicable = useMemo(() => (clientId ? equivalentsFor(rows, clientId) : rows), [rows, clientId]);
   const map = useMemo(() => buildEquivalenceMap(applicable), [applicable]);
 
-  const add = useCallback(async (dietitianId: string, planned: string, substitute: string, scope: EquivalentScope) => {
+  const add = useCallback(async (dietitianId: string, planned: string, substitute: string) => {
+    // Yeni kurallar hep tek danışana özeldir; client_id boş olanlar eski "tüm danışanlarım" kayıtlarıdır
+    if (!clientId) return false;
     const row = {
       dietitian_id: dietitianId,
-      client_id: scope === 'client' ? clientId ?? null : null,
+      client_id: clientId,
       planned_name_normalized: normalizeFoodName(planned),
       substitute_name_normalized: normalizeFoodName(substitute),
     };
@@ -64,12 +64,12 @@ export const useFoodEquivalents = (clientId?: string, enabled = true) => {
     // 23505: aynı eşdeğerlik zaten tanımlı; hata sayılmaz
     if (error && error.code !== '23505') {
       console.error('Error adding food equivalent:', error);
-      toast({ title: 'Kaydedilemedi', description: 'Değişim kaydedilemedi.', variant: 'destructive' });
+      toast({ title: 'Kaydedilemedi', description: 'Tekrar deneyin.', variant: 'destructive' });
       return false;
     }
     toast({
-      title: 'Değişim kaydedildi',
-      description: `${substitute.trim()} artık ${planned.trim()} yerine sayılıyor (${scope === 'client' ? 'yalnızca bu danışan' : 'tüm danışanlarınız'}). Geçmiş günler de buna göre hesaplanır.`,
+      title: 'Plana uygun sayıldı',
+      description: `Bu danışan ${planned.trim()} yerine ${substitute.trim()} yediğinde artık plana uymuş sayılacak. Sayfanın altından kaldırabilirsiniz.`,
     });
     await refetch();
     return true;
@@ -79,7 +79,7 @@ export const useFoodEquivalents = (clientId?: string, enabled = true) => {
     const { error } = await supabase.from('food_equivalents').delete().eq('id', id);
     if (error) {
       console.error('Error deleting food equivalent:', error);
-      toast({ title: 'Silinemedi', description: 'Değişim silinemedi.', variant: 'destructive' });
+      toast({ title: 'Silinemedi', description: 'Tekrar deneyin.', variant: 'destructive' });
       return;
     }
     await refetch();
