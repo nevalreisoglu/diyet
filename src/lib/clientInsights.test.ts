@@ -230,7 +230,7 @@ describe('computeClientInsights', () => {
     it('değişimle uyumu ayrı raporlar', () => {
       expect(find(before.insights, 'swaps')).toBeUndefined();
       const insight = find(after.insights, 'swaps')!;
-      expect(insight.text).toBe('Değişimle uyum: Izgara Tavuk yerine Lahmacun (8 kez).');
+      expect(insight.text).toBe('Plana uygun sayılanlar: Izgara Tavuk yerine Lahmacun (8 kez).');
       expect(insight.evidence).toHaveLength(8);
     });
 
