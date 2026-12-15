@@ -33,10 +33,14 @@ export const buildReminders = (
   const reminders: DailyReminder[] = [];
 
   if (prefs.mealsEnabled) {
+    // Bugün için bir liste varsa yalnızca listede yer alan öğünler hatırlatılır;
+    // liste hiç yoksa saat tanımlı her öğün genel bir hatırlatma alır.
+    const hasPlan = plannedFoods.length > 0;
     mealTypes.forEach((mealType, index) => {
       const time = schedules[mealType];
       const parsed = time ? parseTime(time) : null;
       if (!parsed) return;
+      if (hasPlan && !plannedFoods.some((f) => f.meal_type === mealType)) return;
       const options = splitOptions(plannedFoods.filter((f) => f.meal_type === mealType)).map((o) => o.items.map((f) => f.name));
       const summarize = (names: string[], max: number) => `${names.slice(0, max).join(', ')}${names.length > max ? ` +${names.length - max}` : ''}`;
       const body = options.length > 0
@@ -96,13 +100,16 @@ interface Props {
 // Uygulama kökünde bir kez çalışır: tercih veya öğün saati değişince bildirimleri yeniden planlar.
 export const RemindersScheduler = ({ userId }: Props) => {
   const { prefs } = useReminderPrefs();
-  const { schedules } = useMealSchedules(userId);
-  const { plannedFoods } = useTodayPlan(userId);
+  const { schedules, loading: schedulesLoading } = useMealSchedules(userId);
+  const { plannedFoods, loading: planLoading } = useTodayPlan(userId);
+  // Plan yüklenmeden planlama yapılırsa listede olmayan öğünler de kurulur
+  const ready = !schedulesLoading && !planLoading;
 
   const reminders = useMemo(() => buildReminders(prefs, schedules, plannedFoods), [prefs, schedules, plannedFoods]);
   const signature = JSON.stringify(reminders);
 
   useEffect(() => {
+    if (!ready) return;
     if (usesNativeNotifications()) {
       if (reminders.length === 0) cancelNativeReminders();
       else scheduleNativeReminders(reminders);
@@ -123,7 +130,7 @@ export const RemindersScheduler = ({ userId }: Props) => {
     arm();
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [signature]);
+  }, [signature, ready]);
 
   return null;
 };
