@@ -1,6 +1,8 @@
+import { todayStr } from '@/lib/dates';
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
+import type { Macros, MacroTargets } from '@/lib/macros';
 
 export interface DailySummary {
   id: string;
@@ -12,8 +14,26 @@ export interface DailySummary {
   updated_at: string;
 }
 
+export interface CoachMealStats {
+  label: string;
+  /** Bu öğüne girilen kayıtların adları */
+  logged: string[];
+  calories: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  /** Listede bu öğün için satır varsa: kaç satır var, kaçı tutuldu */
+  plan: { planned: number; done: number } | null;
+}
+
 export interface CoachStats {
+  /** Kullanıcının kendi saatine göre gün (YYYY-MM-DD) */
+  localDate: string;
   localHour: number;
+  macros: Macros;
+  macroTargets: MacroTargets;
+  /** Öğün öğün girilen kayıtlar; koç "yedi / yemedi" yorumunu yalnızca buna dayanarak yapar */
+  meals: CoachMealStats[];
   calories: number;
   targetCalories: number;
   waterMl: number;
@@ -41,7 +61,7 @@ export const useDailyCoach = (userId: string | undefined) => {
   const [generating, setGenerating] = useState(false);
   const { toast } = useToast();
 
-  const today = new Date().toISOString().split('T')[0];
+  const today = todayStr();
 
   const refetch = useCallback(async () => {
     if (!userId) return;

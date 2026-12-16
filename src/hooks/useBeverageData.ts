@@ -1,3 +1,4 @@
+import { todayStr } from '@/lib/dates';
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 
@@ -18,7 +19,7 @@ export const useBeverageData = (userId: string | undefined) => {
       return;
     }
 
-    const today = new Date().toISOString().split('T')[0];
+    const today = todayStr();
     
     const { data, error } = await supabase
       .from('beverage_intake')
@@ -52,7 +53,7 @@ export const useBeverageData = (userId: string | undefined) => {
   const addBeverage = async (type: BeverageType, cups: number = 1) => {
     if (!userId) return;
 
-    const today = new Date().toISOString().split('T')[0];
+    const today = todayStr();
 
     const { error } = await supabase
       .from('beverage_intake')
@@ -77,7 +78,7 @@ export const useBeverageData = (userId: string | undefined) => {
   const removeBeverage = async (type: BeverageType) => {
     if (!userId || beverages[type] <= 0) return;
 
-    const today = new Date().toISOString().split('T')[0];
+    const today = todayStr();
 
     const { data } = await supabase
       .from('beverage_intake')

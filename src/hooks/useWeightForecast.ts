@@ -1,3 +1,4 @@
+import { toDateStr } from '@/lib/dates';
 import { useState, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { estimateBmr, toActivityLevel, activityFactor, countsLoggedExercise } from '@/lib/metabolism';
@@ -89,8 +90,8 @@ export const useWeightForecast = (userId: string | undefined) => {
       const startDate = new Date();
       startDate.setDate(endDate.getDate() - 90);
 
-      const startDateStr = startDate.toISOString().split('T')[0];
-      const endDateStr = endDate.toISOString().split('T')[0];
+      const startDateStr = toDateStr(startDate);
+      const endDateStr = toDateStr(endDate);
 
       // Fetch profile
       const [{ data: profile }, { data: latestMeasurement }] = await Promise.all([
@@ -162,7 +163,7 @@ export const useWeightForecast = (userId: string | undefined) => {
 
       // Initialize dates
       for (let d = new Date(startDate); d <= endDate; d.setDate(d.getDate() + 1)) {
-        const dateStr = d.toISOString().split('T')[0];
+        const dateStr = toDateStr(d);
         dateMap.set(dateStr, {
           calories: 0,
           waterMl: 0,

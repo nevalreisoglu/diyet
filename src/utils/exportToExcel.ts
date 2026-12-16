@@ -1,3 +1,4 @@
+import { todayStr } from '@/lib/dates';
 import * as XLSX from 'xlsx';
 import { mealTypeLabels, MealType } from '@/types/nutrition';
 import { Macros, round1 } from '@/lib/macros';
@@ -61,6 +62,6 @@ export const exportHistoryToExcel = (history: DayData[]) => {
   wsDetail['!cols'] = [{ wch: 12 }, { wch: 14 }, { wch: 28 }, { wch: 12 }, { wch: 16 }, { wch: 10 }, { wch: 14 }];
   XLSX.utils.book_append_sheet(wb, wsDetail, 'Yiyecek Detay');
 
-  const today = new Date().toISOString().split('T')[0];
+  const today = todayStr();
   XLSX.writeFile(wb, `beslenme-gecmisi-${today}.xlsx`);
 };

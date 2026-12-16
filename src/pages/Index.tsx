@@ -21,6 +21,8 @@ import { useBeverageData } from '@/hooks/useBeverageData';
 import { useExerciseData } from '@/hooks/useExerciseData';
 import { useBodyMeasurements } from '@/hooks/useBodyMeasurements';
 import { useDailyCoach, CoachStats } from '@/hooks/useDailyCoach';
+import { buildCoachMeals } from '@/lib/coachStats';
+import { todayStr } from '@/lib/dates';
 import { DailyCoachCard } from '@/components/DailyCoachCard';
 import { IntakeDialog } from '@/components/IntakeDialog';
 import { WeeklyCheckinCard } from '@/components/WeeklyCheckinCard';
@@ -74,13 +76,22 @@ const Index = () => {
   );
 
 
+  // Diyetisyenin kaldırdığı öğünler gizlenir; danışanın o öğüne kaydı varsa yine de görünür
+  const visibleMealTypes = mealTypes.filter(
+    (m) => !hiddenMeals.includes(m) || getMealFoods(m).length > 0 || customFoods.some((f) => f.meal_type === m),
+  );
+
   const buildCoachStats = (): CoachStats => {
     const latest = measurements[0];
     const previous = measurements[1];
     const delta = (a: number | null | undefined, b: number | null | undefined) =>
       a != null && b != null ? Math.round((a - b) * 10) / 10 : null;
     return {
+      localDate: todayStr(),
       localHour: new Date().getHours(),
+      macros: { protein: totalMacros.protein, carbs: totalMacros.carbs, fat: totalMacros.fat },
+      macroTargets,
+      meals: buildCoachMeals(visibleMealTypes, getMealFoods, adherence, mealLabels),
       calories: totalCalories,
       targetCalories,
       waterMl: waterIntake,
@@ -88,7 +99,7 @@ const Index = () => {
       exerciseMinutes,
       coffee: beverages.coffee,
       tea: beverages.tea,
-      mealsLogged: meals.length,
+      mealsLogged: meals.filter((m) => m.foods.length > 0).length,
       adherence: adherence.planned > 0
         ? { planned: adherence.planned, done: adherence.done, pct: adherence.pct, missedMeals: adherence.missedMeals.map((m) => mealTypeLabels[m]) }
         : null,
@@ -103,11 +114,6 @@ const Index = () => {
         : null,
     };
   };
-
-  // Diyetisyenin kaldırdığı öğünler gizlenir; danışanın o öğüne kaydı varsa yine de görünür
-  const visibleMealTypes = mealTypes.filter(
-    (m) => !hiddenMeals.includes(m) || getMealFoods(m).length > 0 || customFoods.some((f) => f.meal_type === m),
-  );
 
   useEffect(() => {
     if (!authLoading && !user) {

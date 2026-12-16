@@ -1,3 +1,4 @@
+import { addDays, todayStr } from '@/lib/dates';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Header } from '@/components/Header';
@@ -56,8 +57,8 @@ const History = () => {
 
   const formatDate = (dateStr: string) => {
     const date = new Date(dateStr);
-    const today = new Date().toISOString().split('T')[0];
-    const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
+    const today = todayStr();
+    const yesterday = addDays(todayStr(), -1);
 
     if (dateStr === today) return 'Bugün';
     if (dateStr === yesterday) return 'Dün';
@@ -139,7 +140,7 @@ const History = () => {
             {history.map((day) => {
               const isExpanded = expandedDays.has(day.date);
               const waterPercentage = Math.min(100, (day.totalWater / day.targetWater) * 100);
-              const isToday = day.date === new Date().toISOString().split('T')[0];
+              const isToday = day.date === todayStr();
 
               return (
                 <div

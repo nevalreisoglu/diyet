@@ -74,6 +74,13 @@ export const DailyCoachCard = ({ summary, loading, generating, canRefresh, minut
 
       <p className="text-sm text-foreground/90">{summary.message}</p>
 
+      {canRefresh && (
+        <p className="text-xs text-muted-foreground">
+          Bu özet saat {updatedLabel} itibarıyla girdiğin kayıtlara göre yazıldı. Sonradan eklediklerini görmesi için{' '}
+          <button type="button" onClick={onGenerate} disabled={generating} className="underline text-primary">yenile</button>.
+        </p>
+      )}
+
       {summary.focus && (
         <div className="flex items-start gap-2 rounded-xl bg-secondary/60 px-3 py-2">
           <Lightbulb className="h-4 w-4 text-primary shrink-0 mt-0.5" />

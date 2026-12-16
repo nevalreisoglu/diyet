@@ -1,3 +1,4 @@
+import { todayStr } from '@/lib/dates';
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { MealType, FoodItem } from '@/types/nutrition';
@@ -26,7 +27,7 @@ export const useNutritionData = (userId: string | undefined) => {
   const [loading, setLoading] = useState(true);
   const { toast } = useToast();
 
-  const today = new Date().toISOString().split('T')[0];
+  const today = todayStr();
 
   const fetchMeals = useCallback(async () => {
     if (!userId) return;
