@@ -5,6 +5,7 @@ import { Header } from '@/components/Header';
 import { useAuth } from '@/hooks/useAuth';
 import { useHistoryData } from '@/hooks/useHistoryData';
 import { useHistoryMutations } from '@/hooks/useHistoryMutations';
+import { WATER_GLASS_ML } from '@/hooks/useWaterData';
 import { WeeklyCharts } from '@/components/WeeklyCharts';
 import { AddFoodDialog } from '@/components/AddFoodDialog';
 import { Loader2, ChevronDown, ChevronUp, Droplets, Beef, Dumbbell, ArrowLeft, Plus, Minus, X, Download } from 'lucide-react';
@@ -262,7 +263,7 @@ const History = () => {
                           </div>
                           <div className="flex items-center gap-2">
                             <span className="text-sm font-medium text-blue-500">
-                              {day.totalWater} ml ({Math.floor(day.totalWater / 250)} bardak)
+                              {day.totalWater} ml ({Math.floor(day.totalWater / WATER_GLASS_ML)} bardak)
                             </span>
                             <div className="flex items-center gap-1">
                               <Button

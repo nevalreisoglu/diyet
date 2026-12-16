@@ -3,6 +3,9 @@ import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 
+// Bir bardak su: su ekleme düğmesinin her dokunuşta eklediği miktar (ml).
+export const WATER_GLASS_ML = 200;
+
 export const useWaterData = (userId: string | undefined, date?: string) => {
   const [waterIntake, setWaterIntake] = useState<number>(0);
   const [targetWater, setTargetWater] = useState<number>(2000);
@@ -57,7 +60,7 @@ export const useWaterData = (userId: string | undefined, date?: string) => {
   }, [fetchWaterIntake, fetchTargetWater]);
 
   const addWater = useCallback(
-    async (amount: number = 250) => {
+    async (amount: number = WATER_GLASS_ML) => {
       if (!userId) return;
 
       try {
@@ -87,7 +90,7 @@ export const useWaterData = (userId: string | undefined, date?: string) => {
   );
 
   const removeWater = useCallback(
-    async (amount: number = 250) => {
+    async (amount: number = WATER_GLASS_ML) => {
       if (!userId || waterIntake <= 0) return;
 
       try {

@@ -211,7 +211,7 @@ const clientGuide: Guide = {
       items: [
         {
           name: 'Su',
-          desc: 'Her dokunuşta 250 ml (bir bardak) su eklenir; yanlış eklediyseniz eksi düğmesiyle geri alın. Hedefiniz başlangıçta 2000 ml\'dir, Ayarlar → Günlük Hedefler bölümünden değiştirebilirsiniz.',
+          desc: 'Her dokunuşta 200 ml (bir bardak) su eklenir; yanlış eklediyseniz eksi düğmesiyle geri alın. Hedefiniz başlangıçta 2000 ml\'dir, Ayarlar → Günlük Hedefler bölümünden değiştirebilirsiniz.',
         },
         {
           name: 'Kahve ve Çay',
