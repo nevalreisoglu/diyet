@@ -3,6 +3,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { MealType } from '@/types/nutrition';
 import { useToast } from '@/hooks/use-toast';
 import type { NewFood } from '@/hooks/useNutritionData';
+import { WATER_GLASS_ML } from '@/hooks/useWaterData';
 
 export const useHistoryMutations = (userId: string | undefined, onSuccess: () => void) => {
   const { toast } = useToast();
@@ -100,7 +101,7 @@ export const useHistoryMutations = (userId: string | undefined, onSuccess: () =>
   );
 
   const addWaterToDate = useCallback(
-    async (date: string, amountMl: number = 250) => {
+    async (date: string, amountMl: number = WATER_GLASS_ML) => {
       if (!userId) return;
 
       try {

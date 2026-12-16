@@ -1,6 +1,6 @@
 import { Droplets, Plus, Minus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { useWaterData } from '@/hooks/useWaterData';
+import { useWaterData, WATER_GLASS_ML } from '@/hooks/useWaterData';
 import { Progress } from '@/components/ui/progress';
 
 interface WaterTrackerProps {
@@ -38,19 +38,19 @@ export const WaterTracker = ({ userId, compact = false }: WaterTrackerProps) => 
           </Button>
           <Button
             size="sm"
-            onClick={() => addWater(250)}
+            onClick={() => addWater(WATER_GLASS_ML)}
             className="flex-1 bg-blue-500 hover:bg-blue-600 text-white"
           >
             <Plus className="h-4 w-4 mr-1" />
-            250ml
+            {WATER_GLASS_ML}ml
           </Button>
         </div>
       </div>
     );
   }
 
-  const glasses = Math.floor(waterIntake / 250);
-  const maxGlasses = Math.ceil(targetWater / 250);
+  const glasses = Math.floor(waterIntake / WATER_GLASS_ML);
+  const maxGlasses = Math.ceil(targetWater / WATER_GLASS_ML);
 
   return (
     <div className="bg-card rounded-2xl p-6 border border-border">
@@ -98,11 +98,11 @@ export const WaterTracker = ({ userId, compact = false }: WaterTrackerProps) => 
           Çıkar
         </Button>
         <Button
-          onClick={() => addWater(250)}
+          onClick={() => addWater(WATER_GLASS_ML)}
           className="flex-1 bg-blue-500 hover:bg-blue-600 text-white"
         >
           <Plus className="h-4 w-4 mr-2" />
-          1 Bardak (250ml)
+          1 Bardak ({WATER_GLASS_ML}ml)
         </Button>
       </div>
     </div>
