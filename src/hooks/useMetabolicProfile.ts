@@ -1,3 +1,4 @@
+import { toDateStr } from '@/lib/dates';
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { fetchBodyMeasurements, BodyMeasurement } from '@/hooks/useBodyMeasurements';
@@ -118,8 +119,8 @@ export const useMetabolicProfile = (userId: string | undefined) => {
       const endDate = new Date();
       const startDate = new Date();
       startDate.setDate(endDate.getDate() - 14);
-      const startStr = startDate.toISOString().split('T')[0];
-      const endStr = endDate.toISOString().split('T')[0];
+      const startStr = toDateStr(startDate);
+      const endStr = toDateStr(endDate);
 
       const [meals, water, exercise, beverages] = await Promise.all([
         supabase.from('meals').select('meal_date, food_items(calories)').eq('user_id', userId).gte('meal_date', startStr).lte('meal_date', endStr),

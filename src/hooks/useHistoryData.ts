@@ -1,3 +1,4 @@
+import { toDateStr } from '@/lib/dates';
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { MealType } from '@/types/nutrition';
@@ -35,8 +36,8 @@ export const useHistoryData = (userId: string | undefined, days: number = 7) => 
       const startDate = new Date();
       startDate.setDate(endDate.getDate() - days + 1);
 
-      const startDateStr = startDate.toISOString().split('T')[0];
-      const endDateStr = endDate.toISOString().split('T')[0];
+      const startDateStr = toDateStr(startDate);
+      const endDateStr = toDateStr(endDate);
 
       // Fetch profile for targets
       const { data: profile } = await supabase
@@ -84,7 +85,7 @@ export const useHistoryData = (userId: string | undefined, days: number = 7) => 
 
       // Initialize all dates in range
       for (let d = new Date(startDate); d <= endDate; d.setDate(d.getDate() + 1)) {
-        const dateStr = d.toISOString().split('T')[0];
+        const dateStr = toDateStr(d);
         dateMap.set(dateStr, {
           date: dateStr,
           totalCalories: 0,

@@ -1,3 +1,4 @@
+import { todayStr } from '@/lib/dates';
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 
@@ -11,7 +12,7 @@ export const useExerciseData = (userId: string | undefined) => {
       return;
     }
 
-    const today = new Date().toISOString().split('T')[0];
+    const today = todayStr();
 
     const { data, error } = await supabase
       .from('exercise_log')
@@ -37,7 +38,7 @@ export const useExerciseData = (userId: string | undefined) => {
   const addExercise = async (minutes: number, notes?: string) => {
     if (!userId || minutes <= 0) return;
 
-    const today = new Date().toISOString().split('T')[0];
+    const today = todayStr();
 
     const { error } = await supabase
       .from('exercise_log')

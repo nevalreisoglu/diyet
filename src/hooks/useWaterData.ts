@@ -1,3 +1,4 @@
+import { todayStr } from '@/lib/dates';
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
@@ -8,7 +9,7 @@ export const useWaterData = (userId: string | undefined, date?: string) => {
   const [loading, setLoading] = useState(true);
   const { toast } = useToast();
 
-  const currentDate = date || new Date().toISOString().split('T')[0];
+  const currentDate = date || todayStr();
 
   const fetchWaterIntake = useCallback(async () => {
     if (!userId) return;
