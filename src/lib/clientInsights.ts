@@ -6,8 +6,15 @@ import { addDays } from '@/lib/dates';
 // Danışanın mevcut kayıtlarından, ondan hiçbir şey istemeden çıkarılan davranış örüntüleri.
 // Tüm sayılar burada hesaplanır; arayüz ve yapay zekâ yalnızca hazır cümleleri kullanır.
 
-export const INSIGHT_WINDOW_DAYS = 28;
+// Tanı sekmesi son haftaya bakar; rapor gibi daha uzun dönemler windowDays ile verilir
+export const INSIGHT_WINDOW_DAYS = 7;
+// Eğilim, son 7 günü önceki 7 günle karşılaştırır; pencere kısa olsa da bu kadar gün okunur
+export const TREND_LOOKBACK_DAYS = 14;
 export const MIN_LOGGED_DAYS = 14;
+
+// Eşikler 28 günlük döneme göre belirlendi; kısa dönemde orantılı küçülür
+export const minLoggedDays = (windowDays: number) => Math.min(MIN_LOGGED_DAYS, Math.max(3, Math.floor(windowDays / 2)));
+const minAdherenceDays = (windowDays: number) => (windowDays < 14 ? 3 : 5);
 
 export type InsightSeverity = 'high' | 'medium' | 'low' | 'positive';
 
@@ -70,7 +77,7 @@ export interface InsightInput {
   today: string;
   days: InsightDay[];
   mealLabels?: MealLabels;
-  /** İncelenen gün sayısı (bugünden geriye); varsayılan 28 */
+  /** İncelenen gün sayısı (bugünden geriye); varsayılan 7. days daha eskiye uzanabilir (eğilim için) */
   windowDays?: number;
   /** Diyetisyenin tanımladığı eşdeğerlikler; verilirse değişimle yenenler de uyum sayılır */
   equivalents?: EquivalenceMap;
@@ -126,10 +133,10 @@ const windowOf = (input: InsightInput) => input.windowDays ?? INSIGHT_WINDOW_DAY
 
 const logsOf = (day: InsightDay, mealType: MealType) => day.logs.filter((l) => l.meal_type === mealType);
 
-const buildStats = (input: InsightInput): DayStat[] => {
+const buildStats = (input: InsightInput, dayCount = windowOf(input)): DayStat[] => {
   const byDate = new Map(input.days.map((d) => [d.date, d]));
   const stats: DayStat[] = [];
-  for (let i = windowOf(input); i >= 1; i--) {
+  for (let i = dayCount; i >= 1; i--) {
     const date = addDays(input.today, -i);
     const day = byDate.get(date) ?? { date, plan: [], logs: [] };
     const hasPlan = day.plan.some((p) => p.meal_type);
@@ -184,18 +191,22 @@ const weekdayWeekend = (withAdherence: DayStat[]): { insight: Insight | null; we
   };
 };
 
-const weakestDay = (withAdherence: DayStat[], overallPct: number): Insight | null => {
+const weakestDay = (withAdherence: DayStat[], overallPct: number, windowDays: number): Insight | null => {
+  // Bir haftalık dönemde her günden bir tane vardır; tek gün de karşılaştırılır
+  const minSamples = windowDays < 14 ? 1 : 2;
   let worst: { weekday: number; pct: number; days: DayStat[] } | null = null;
   for (let weekday = 0; weekday < 7; weekday++) {
     const days = withAdherence.filter((s) => weekdayOf(s.date) === weekday);
-    if (days.length < 2) continue;
+    if (days.length < minSamples) continue;
     const pct = avg(days.map((s) => s.adherence!.pct))!;
     if (!worst || pct < worst.pct) worst = { weekday, pct, days };
   }
   if (!worst || overallPct - worst.pct < 10) return null;
   return {
     kind: 'weakest_day',
-    text: `Haftanın en zayıf günü ${WEEKDAY_NAMES[worst.weekday]}: uyum ortalaması %${worst.pct} (genel %${overallPct}).`,
+    text: worst.days.length === 1
+      ? `Haftanın en zayıf günü ${WEEKDAY_NAMES[worst.weekday]}: uyum %${worst.pct} (dönem ortalaması %${overallPct}).`
+      : `Haftanın en zayıf günü ${WEEKDAY_NAMES[worst.weekday]}: uyum ortalaması %${worst.pct} (genel %${overallPct}).`,
     severity: overallPct - worst.pct >= 25 ? 'high' : 'medium',
     evidence: pctEvidence(worst.days),
   };
@@ -394,9 +405,11 @@ const loggingPattern = (stats: DayStat[], input: InsightInput): { insight: Insig
   const loggedToday = !!todayDay && (todayDay.logs.length > 0 || !!todayDay.hasOtherLog);
   const lastLogDate = loggedToday ? input.today : [...stats].reverse().find((s) => s.logged)?.date ?? null;
   const daysSince = lastLogDate ? daysBetween(lastLogDate, input.today) : windowOf(input);
+  // 28 günde 20 ve 25 gün olan eşikler dönemin uzunluğuna oranlanır
+  const scaled = (daysOf28: number) => Math.round((windowOf(input) * daysOf28) / 28);
   const severity: InsightSeverity = daysSince >= 3 ? 'high'
-    : gap >= 4 || loggedDays < 20 ? 'medium'
-    : loggedDays >= 25 && gap <= 1 ? 'positive'
+    : gap >= 4 || loggedDays < scaled(20) ? 'medium'
+    : loggedDays >= scaled(25) && gap <= 1 ? 'positive'
     : 'low';
   return {
     loggedDays,
@@ -516,11 +529,13 @@ export const sortInsights = (insights: Insight[]): Insight[] =>
 export const computeClientInsights = (input: InsightInput): ClientInsightsResult => {
   const stats = buildStats(input);
   const logging = loggingPattern(stats, input);
-  if (logging.loggedDays < MIN_LOGGED_DAYS) {
-    return { status: 'insufficient', loggedDays: logging.loggedDays, requiredDays: MIN_LOGGED_DAYS };
+  const requiredDays = minLoggedDays(windowOf(input));
+  if (logging.loggedDays < requiredDays) {
+    return { status: 'insufficient', loggedDays: logging.loggedDays, requiredDays };
   }
 
-  const withAdherence = stats.filter((s) => s.adherence && s.adherence.planned > 0);
+  const hasAdherence = (s: DayStat) => !!s.adherence && s.adherence.planned > 0;
+  const withAdherence = stats.filter(hasAdherence);
   const overallPct = avg(withAdherence.map((s) => s.adherence!.pct));
   const labels = input.mealLabels;
   const swaps = swapPattern(withAdherence);
@@ -530,7 +545,7 @@ export const computeClientInsights = (input: InsightInput): ClientInsightsResult
   let last7Pct: number | null = null;
   let prev7Pct: number | null = null;
 
-  if (withAdherence.length < 5 || overallPct === null) {
+  if (withAdherence.length < minAdherenceDays(windowOf(input)) || overallPct === null) {
     insights.push({
       kind: 'no_plan',
       text: `Kayıtlı günlerin yalnızca ${withAdherence.length} gününde karşılaştırılacak plan var; uyum örüntüleri için daha fazla planlı gün gerekiyor.`,
@@ -539,13 +554,15 @@ export const computeClientInsights = (input: InsightInput): ClientInsightsResult
     });
   } else {
     const ww = weekdayWeekend(withAdherence);
-    const tr = trend(withAdherence, input.today);
+    // Pencere 14 günden kısaysa önceki hafta pencerenin dışındadır; eğilim için ayrıca okunur
+    const trendDays = windowOf(input) >= TREND_LOOKBACK_DAYS ? withAdherence : buildStats(input, TREND_LOOKBACK_DAYS).filter(hasAdherence);
+    const tr = trend(trendDays, input.today);
     ({ weekdayPct, weekendPct } = ww);
     ({ last7Pct, prev7Pct } = tr);
     const candidates = [
       tr.insight,
       ww.insight,
-      weakestDay(withAdherence, overallPct),
+      weakestDay(withAdherence, overallPct, windowOf(input)),
       skippedMeal(withAdherence, labels),
       offPlan(withAdherence, labels),
       neverEaten(withAdherence, labels),

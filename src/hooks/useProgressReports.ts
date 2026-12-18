@@ -42,6 +42,36 @@ const toReports = (rows: ReportRow[] | null): ProgressReport[] =>
     return snapshot ? [{ ...r, snapshot }] : [];
   });
 
+// Danışanın ilk kaydının (öğün, su ya da egzersiz) tarihi; hiç kaydı yoksa null
+export const fetchFirstRecordDate = async (clientId: string): Promise<string | null> => {
+  const [meals, water, exercise] = await Promise.all([
+    supabase.from('meals').select('meal_date').eq('user_id', clientId).order('meal_date').limit(1),
+    supabase.from('water_intake').select('intake_date').eq('user_id', clientId).order('intake_date').limit(1),
+    supabase.from('exercise_log').select('exercise_date').eq('user_id', clientId).order('exercise_date').limit(1),
+  ]);
+  const dates = [meals.data?.[0]?.meal_date, water.data?.[0]?.intake_date, exercise.data?.[0]?.exercise_date]
+    .filter((d): d is string => typeof d === 'string');
+  return dates.length > 0 ? dates.sort()[0] : null;
+};
+
+export const useFirstRecordDate = (clientId: string | undefined) => {
+  const [date, setDate] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    if (!clientId) return;
+    let cancelled = false;
+    setLoaded(false);
+    fetchFirstRecordDate(clientId)
+      .then((d) => { if (!cancelled) setDate(d); })
+      .catch((e) => console.error('First record date error:', e))
+      .finally(() => { if (!cancelled) setLoaded(true); });
+    return () => { cancelled = true; };
+  }, [clientId]);
+
+  return { firstRecordDate: date, loaded };
+};
+
 // Dönemin verisinden anlık görüntü üretir. Sayılar burada (kodda) hesaplanır.
 const computeSnapshot = async (dietitianId: string, clientId: string, start: string, end: string): Promise<ReportSnapshot> => {
   const windowDays = periodDayCount(start, end);

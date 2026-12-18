@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Eye, FilePlus2, Loader2, Send, Trash2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -6,9 +6,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { ProgressReportOverlay } from '@/components/ProgressReportView';
-import { ProgressReport, useProgressReports } from '@/hooks/useProgressReports';
+import { ProgressReport, useFirstRecordDate, useProgressReports } from '@/hooks/useProgressReports';
 import { addDays, formatDateShort, todayStr } from '@/lib/dates';
-import { MAX_REPORT_GOAL, MAX_REPORT_NOTE, REPORT_DEFAULT_DAYS, ReportSnapshot, validatePeriod } from '@/lib/progressReport';
+import { defaultPeriodStart, MAX_REPORT_GOAL, MAX_REPORT_NOTE, ReportSnapshot, validatePeriod } from '@/lib/progressReport';
 
 interface Props {
   dietitianId: string;
@@ -86,8 +86,23 @@ const DraftEditor = ({ report, working, onSave, onPublish, onPreview }: {
 export const ClientReports = ({ dietitianId, clientId }: Props) => {
   const { reports, available, loading, working, createDraft, saveDraft, publish, remove } = useProgressReports(dietitianId, clientId);
   const today = todayStr();
-  const [start, setStart] = useState(addDays(today, -REPORT_DEFAULT_DAYS));
-  const [end, setEnd] = useState(addDays(today, -1));
+  const yesterday = addDays(today, -1);
+  const { firstRecordDate, loaded: firstRecordLoaded } = useFirstRecordDate(clientId);
+  const allStart = defaultPeriodStart(firstRecordDate, yesterday);
+  const [start, setStart] = useState(allStart);
+  const [end, setEnd] = useState(yesterday);
+  const startTouched = useRef(false);
+
+  // Rapor varsayılan olarak ilk kayıttan düne tüm dönemi kapsar; diyetisyen tarihi değiştirdiyse dokunulmaz
+  useEffect(() => {
+    if (firstRecordLoaded && !startTouched.current) setStart(allStart);
+  }, [firstRecordLoaded, allStart]);
+
+  const pickStart = (value: string) => {
+    startTouched.current = true;
+    setStart(value);
+  };
+  const coversAll = start === allStart && end === yesterday;
   const [preview, setPreview] = useState<{ snapshot: ReportSnapshot; note: string | null; goal: string | null; publishedAt: string | null } | null>(null);
 
   if (loading) {
@@ -117,18 +132,27 @@ export const ClientReports = ({ dietitianId, clientId }: Props) => {
           <div className="flex flex-wrap items-end gap-3">
             <div className="space-y-1">
               <Label htmlFor="report-start" className="text-xs">Başlangıç</Label>
-              <Input id="report-start" type="date" value={start} max={end} onChange={(e) => setStart(e.target.value)} className="h-9 w-40" />
+              <Input id="report-start" type="date" value={start} max={end} onChange={(e) => pickStart(e.target.value)} className="h-9 w-40" />
             </div>
             <div className="space-y-1">
               <Label htmlFor="report-end" className="text-xs">Bitiş</Label>
               <Input id="report-end" type="date" value={end} max={today} onChange={(e) => setEnd(e.target.value)} className="h-9 w-40" />
             </div>
-            <Button size="sm" onClick={() => createDraft(start, end)} disabled={working || !!periodError} className="gap-1.5">
+            <Button size="sm" onClick={() => createDraft(start, end)} disabled={working || !firstRecordLoaded || !!periodError} className="gap-1.5">
               {working ? <Loader2 className="h-4 w-4 animate-spin" /> : <FilePlus2 className="h-4 w-4" />}
               Taslak oluştur
             </Button>
           </div>
           {periodError && <p className="text-xs text-destructive">{periodError}</p>}
+          <p className="text-xs text-muted-foreground">
+            {coversAll
+              ? (firstRecordDate ? 'Rapor danışanın ilk kaydından düne kadar tüm kayıtlara bakar. Daha dar bir dönem için tarihleri değiştirebilirsiniz.' : 'Danışanın henüz kaydı yok; son 30 gün seçildi.')
+              : (
+                <button type="button" className="underline underline-offset-2 hover:text-foreground" onClick={() => { startTouched.current = false; setStart(allStart); setEnd(yesterday); }}>
+                  Tüm kayıtlara dön
+                </button>
+              )}
+          </p>
         </CardContent>
       </Card>
 

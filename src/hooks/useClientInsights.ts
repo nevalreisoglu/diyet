@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { isMissingColumn, parseLabels } from '@/hooks/usePlanDay';
 import type { CustomFood } from '@/hooks/useCustomFoods';
-import { computeClientInsights, ClientInsightsResult, InsightDay, InsightInput, InsightLogRow, InsightPlanRow, INSIGHT_WINDOW_DAYS } from '@/lib/clientInsights';
+import { computeClientInsights, ClientInsightsResult, InsightDay, InsightInput, InsightLogRow, InsightPlanRow, INSIGHT_WINDOW_DAYS, TREND_LOOKBACK_DAYS } from '@/lib/clientInsights';
 import { selectTodayGroup } from '@/lib/dayPlan';
 import { buildEquivalenceMap } from '@/lib/planAdherence';
 import { equivalentsFor, fetchFoodEquivalents } from '@/hooks/useFoodEquivalents';
@@ -24,29 +24,50 @@ interface MealRow {
 
 const isMealType = (value: string | null): value is MealType => !!value && value in mealTypeLabels;
 
-// Dönemin tamamı altı sorguyla çekilir; gün başına sorgu atılmaz.
-// Hesabın girdisi: today'den geriye windowDays günün planı ve kayıtları
-export const fetchInsightInput = async (clientId: string, today = todayStr(), windowDays = INSIGHT_WINDOW_DAYS): Promise<InsightInput> => {
-  const start = addDays(today, -windowDays);
-  const planQuery = (columns: string) => supabase
+const PAGE_SIZE = 1000;
+type PageResult = { data: unknown; error: { code?: string; message?: string } | null };
+
+// Sunucu tek yanıtta en çok 1000 satır döndürür; uzun dönemlerde (tüm kayıtlar) kalan sayfalar da okunur
+const fetchAllPages = async (page: (from: number, to: number) => PromiseLike<PageResult>): Promise<PageResult> => {
+  const rows: unknown[] = [];
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await page(from, from + PAGE_SIZE - 1);
+    if (error) return { data: null, error };
+    const batch = (data ?? []) as unknown[];
+    rows.push(...batch);
+    if (batch.length < PAGE_SIZE) return { data: rows, error: null };
+  }
+};
+
+// Dönemin tamamı toplu sorgularla çekilir; gün başına sorgu atılmaz.
+// Hesabın girdisi: today'den geriye windowDays günün planı ve kayıtları.
+// historyDays daha uzunsa o kadar gün okunur (eğilim önceki haftaya da bakar); hesap yine windowDays üzerinden yapılır.
+export const fetchInsightInput = async (clientId: string, today = todayStr(), windowDays = INSIGHT_WINDOW_DAYS, historyDays = windowDays): Promise<InsightInput> => {
+  const fetchDays = Math.max(windowDays, historyDays);
+  const start = addDays(today, -fetchDays);
+  const planQuery = (columns: string) => fetchAllPages((from, to) => supabase
     .from('plan_days')
     .select(columns)
     .eq('client_id', clientId)
     .gte('plan_date', start)
     .lte('plan_date', today)
-    .order('plan_date');
+    .order('plan_date')
+    .range(from, to));
 
   const [planFull, meals, ownFoods, water, exercise, equivalentRows] = await Promise.all([
     planQuery('plan_date, meal_labels, plan_items(id, meal_type, name, option_group)'),
-    selectWithPlanItemId((columns) => supabase
+    selectWithPlanItemId((columns) => fetchAllPages((from, to) => supabase
       .from('meals')
       .select(`meal_date, meal_type, food_items(${columns})`)
       .eq('user_id', clientId)
       .gte('meal_date', start)
-      .lte('meal_date', today), 'name, created_at'),
+      .lte('meal_date', today)
+      .order('meal_date')
+      .order('id')
+      .range(from, to)), 'name, created_at'),
     supabase.from('custom_foods').select('*').eq('user_id', clientId),
-    supabase.from('water_intake').select('intake_date').eq('user_id', clientId).gte('intake_date', start).lte('intake_date', today),
-    supabase.from('exercise_log').select('exercise_date').eq('user_id', clientId).gte('exercise_date', start).lte('exercise_date', today),
+    fetchAllPages((from, to) => supabase.from('water_intake').select('intake_date').eq('user_id', clientId).gte('intake_date', start).lte('intake_date', today).order('intake_date').order('id').range(from, to)),
+    fetchAllPages((from, to) => supabase.from('exercise_log').select('exercise_date').eq('user_id', clientId).gte('exercise_date', start).lte('exercise_date', today).order('exercise_date').order('id').range(from, to)),
     fetchFoodEquivalents(),
   ]);
 
@@ -77,13 +98,13 @@ export const fetchInsightInput = async (clientId: string, today = todayStr(), wi
   }
 
   const otherLogDates = new Set<string>([
-    ...(water.data ?? []).map((w) => w.intake_date),
-    ...(exercise.data ?? []).map((e) => e.exercise_date),
+    ...((water.data ?? []) as { intake_date: string }[]).map((w) => w.intake_date),
+    ...((exercise.data ?? []) as { exercise_date: string }[]).map((e) => e.exercise_date),
   ]);
 
   const own = (ownFoods.data ?? []) as CustomFood[];
   const days: InsightDay[] = [];
-  for (let i = windowDays; i >= 0; i--) {
+  for (let i = fetchDays; i >= 0; i--) {
     const date = addDays(today, -i);
     const dietitianPlan = planByDate.get(date) ?? [];
     // Diyetisyen planı olmayan günde danışanın kendi listesi geçerlidir (danışan ekranıyla aynı kural)
@@ -99,7 +120,7 @@ export const fetchInsightInput = async (clientId: string, today = todayStr(), wi
 };
 
 export const fetchClientInsights = async (clientId: string, today = todayStr()): Promise<{ result: ClientInsightsResult; mealLabels: MealLabels }> => {
-  const input = await fetchInsightInput(clientId, today);
+  const input = await fetchInsightInput(clientId, today, INSIGHT_WINDOW_DAYS, TREND_LOOKBACK_DAYS);
   return { result: computeClientInsights(input), mealLabels: input.mealLabels ?? {} };
 };
 

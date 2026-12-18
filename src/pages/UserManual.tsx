@@ -435,7 +435,7 @@ const dietitianGuide: Guide = {
       items: [
         {
           name: 'Gözlemler',
-          desc: 'Danışanın son 28 günlük kayıtlarından çıkarılan gözlemler önem sırasına göre listelenir (Öncelikli, Dikkat, Bilgi, Güçlü yön). Karta dokununca gözlemin dayandığı günler açılır. Gözlemlerin çıkması için bu sürede en az 14 kayıtlı gün gerekir. Gösterilen saatler yeme saati değil, kaydın girildiği saattir.',
+          desc: 'Danışanın son 7 günlük kayıtlarından çıkarılan gözlemler önem sırasına göre listelenir (Öncelikli, Dikkat, Bilgi, Güçlü yön). Karta dokununca gözlemin dayandığı günler açılır. Gözlemlerin çıkması için bu sürede en az 3 kayıtlı gün gerekir; uyumdaki değişim bir önceki haftayla karşılaştırılır. Gösterilen saatler yeme saati değil, kaydın girildiği saattir.',
         },
         {
           name: 'Görüşme Özeti',
@@ -471,7 +471,7 @@ const dietitianGuide: Guide = {
       items: [
         {
           name: 'Taslak Oluşturma',
-          desc: 'Başlangıç ve bitiş tarihini seçip "Taslak oluştur"a dokunun. Ölçümler ve uyum kayıtlardan hesaplanır ve değiştirilemez; danışana gitmesini istemediğiniz güçlü yön ya da gelişim alanı satırını çarpıyla çıkarabilirsiniz.',
+          desc: 'Rapor, siz değiştirmedikçe danışanın ilk kaydından düne kadar tüm kayıtlara bakar; daha dar bir dönem isterseniz başlangıç ve bitiş tarihini değiştirin, sonra "Taslak oluştur"a dokunun. Ölçümler ve uyum kayıtlardan hesaplanır ve değiştirilemez; danışana gitmesini istemediğiniz güçlü yön ya da gelişim alanı satırını çarpıyla çıkarabilirsiniz.',
         },
         {
           name: 'Not ve Hedef',
