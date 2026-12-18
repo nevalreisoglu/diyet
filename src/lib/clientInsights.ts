@@ -22,6 +22,7 @@ export type InsightKind =
   | 'weekday_weekend'
   | 'weakest_day'
   | 'skipped_meal'
+  | 'replaced_meal'
   | 'preferred_option'
   | 'off_plan'
   | 'never_eaten'
@@ -216,7 +217,8 @@ const skippedMeal = (withAdherence: DayStat[], labels?: MealLabels): Insight | n
   let worst: { meal: MealType; planned: number; missed: DayStat[] } | null = null;
   for (const meal of MEAL_ORDER) {
     const planned = withAdherence.filter((s) => s.adherence!.byMeal[meal]);
-    const missed = planned.filter((s) => s.adherence!.byMeal[meal]!.done === 0);
+    // Atlanan öğün, hiç kaydı olmayan öğündür; listeden farklı şeyler yenen öğün atlanmış sayılmaz
+    const missed = planned.filter((s) => logsOf(s.day, meal).length === 0);
     if (missed.length < 3) continue;
     if (!worst || missed.length * worst.planned > worst.missed.length * planned.length) {
       worst = { meal, planned: planned.length, missed };
@@ -227,9 +229,32 @@ const skippedMeal = (withAdherence: DayStat[], labels?: MealLabels): Insight | n
   return {
     kind: 'skipped_meal',
     meal: worst.meal,
-    text: `En çok atlanan öğün ${mealLabel(worst.meal, labels)}: planlandığı ${worst.planned} günde ${worst.missed.length} kez hiç işaretlenmedi.`,
+    text: `En çok atlanan öğün ${mealLabel(worst.meal, labels)}: planlandığı ${worst.planned} günde ${worst.missed.length} kez hiç kayıt girilmedi.`,
     severity: rate >= 0.5 ? 'high' : rate >= 0.25 ? 'medium' : 'low',
     evidence: worst.missed.map((s) => ({ date: s.date, detail: `${mealLabel(worst!.meal, labels)} planlıydı, kayıt yok` })),
+  };
+};
+
+// Öğün yenmiş ama plandaki hiçbir satır tutulmamış: atlanmadı, listenin yerine başka şeyler yendi
+const replacedMeal = (withAdherence: DayStat[], labels?: MealLabels): Insight | null => {
+  let worst: { meal: MealType; planned: number; replaced: DayStat[] } | null = null;
+  for (const meal of MEAL_ORDER) {
+    const planned = withAdherence.filter((s) => s.adherence!.byMeal[meal]);
+    const replaced = planned.filter((s) => s.adherence!.byMeal[meal]!.done === 0 && logsOf(s.day, meal).length > 0);
+    if (replaced.length < 3) continue;
+    if (!worst || replaced.length * worst.planned > worst.replaced.length * planned.length) {
+      worst = { meal, planned: planned.length, replaced };
+    }
+  }
+  if (!worst) return null;
+  const { meal } = worst;
+  const rate = worst.replaced.length / worst.planned;
+  return {
+    kind: 'replaced_meal',
+    meal,
+    text: `${mealLabel(meal, labels)} yeniyor ama listeden değil: planlandığı ${worst.planned} günde ${worst.replaced.length} kez yalnızca liste dışı yiyecek kaydedildi.`,
+    severity: rate >= 0.5 ? 'medium' : 'low',
+    evidence: worst.replaced.map((s) => ({ date: s.date, detail: logsOf(s.day, meal).map((l) => l.name.trim()).join(', ') })),
   };
 };
 
@@ -564,6 +589,7 @@ export const computeClientInsights = (input: InsightInput): ClientInsightsResult
       ww.insight,
       weakestDay(withAdherence, overallPct, windowOf(input)),
       skippedMeal(withAdherence, labels),
+      replacedMeal(withAdherence, labels),
       offPlan(withAdherence, labels),
       neverEaten(withAdherence, labels),
       preferredOption(withAdherence, labels),

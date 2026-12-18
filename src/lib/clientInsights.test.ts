@@ -92,7 +92,7 @@ describe('computeClientInsights', () => {
 
     it('en çok atlanan öğünü bulur', () => {
       const insight = find(insights, 'skipped_meal')!;
-      expect(insight.text).toBe('En çok atlanan öğün Ara Öğün 2: planlandığı 28 günde 28 kez hiç işaretlenmedi.');
+      expect(insight.text).toBe('En çok atlanan öğün Ara Öğün 2: planlandığı 28 günde 28 kez hiç kayıt girilmedi.');
       expect(insight.severity).toBe('high');
     });
 
@@ -273,5 +273,32 @@ describe('bir haftalık pencere (varsayılan)', () => {
     const result = computeClientInsights({ today: TODAY, days: build((date, offset) => (offset <= 7 ? typicalDay(date) : null)) });
     if (result.status !== 'ok') throw new Error('örüntü bekleniyordu');
     expect(find(result.insights, 'trend')).toBeUndefined();
+  });
+});
+
+describe('listeden farklı yenen öğün', () => {
+  // Akşam yemeği her gün yeniyor ama plandaki hiçbir satır tutulmuyor
+  const offListDinner = (date: string): InsightDay => ({
+    date,
+    plan: PLAN,
+    logs: [
+      log('breakfast', 'Yumurta', date, '08:10'),
+      log('lunch', 'Izgara Tavuk', date, '13:05'),
+      log('snack2', 'Badem', date, '16:00'),
+      log('dinner', '3 köfte', date, '20:15'),
+      log('dinner', 'Büyük salata', date, '20:16'),
+    ],
+  });
+  const result = computeClientInsights({ today: TODAY, days: build((date) => offListDinner(date)) });
+  if (result.status !== 'ok') throw new Error('örüntü bekleniyordu');
+
+  it('yenmiş öğünü atlanmış saymaz', () => {
+    expect(find(result.insights, 'skipped_meal')).toBeUndefined();
+  });
+
+  it('listeden farklı yendiğini ayrı bir gözlem olarak söyler', () => {
+    const insight = find(result.insights, 'replaced_meal')!;
+    expect(insight.text).toBe('Akşam Yemeği yeniyor ama listeden değil: planlandığı 7 günde 7 kez yalnızca liste dışı yiyecek kaydedildi.');
+    expect(insight.evidence[0].detail).toBe('3 köfte, Büyük salata');
   });
 });

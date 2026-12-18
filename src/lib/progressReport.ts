@@ -130,7 +130,7 @@ export const buildAdherence = (days: DailyAdherence[]): ReportAdherence => {
 };
 
 // Diyetisyene yönelik ya da kayıt kalitesiyle ilgili örüntüler danışana verilen rapora girmez
-const CLIENT_FACING: InsightKind[] = ['weekday_weekend', 'weakest_day', 'skipped_meal', 'off_plan', 'never_eaten', 'logging', 'trend'];
+const CLIENT_FACING: InsightKind[] = ['weekday_weekend', 'weakest_day', 'skipped_meal', 'replaced_meal', 'off_plan', 'never_eaten', 'logging', 'trend'];
 const MAX_STRENGTHS = 3;
 const MAX_IMPROVEMENTS = 2;
 
