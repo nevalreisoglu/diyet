@@ -1,11 +1,12 @@
 import { ClientInsightsResult, DailyAdherence, Insight, InsightKind } from '@/lib/clientInsights';
+import { addDays } from '@/lib/dates';
 
 // Paylaşılabilir ilerleme raporu: diyetisyenin danışanına verdiği dönem belgesi.
 // Anlık görüntü (snapshot) taslakta hesaplanır ve yayımlanınca dondurulur; sonradan veri değişse de rapor değişmez.
 
+// Rapor varsayılan olarak danışanın ilk kaydından bugüne tüm dönemi kapsar; ilk kayıt bilinmiyorsa son 30 gün
 export const REPORT_DEFAULT_DAYS = 30;
 export const REPORT_MIN_DAYS = 7;
-export const REPORT_MAX_DAYS = 92;
 export const MAX_REPORT_NOTE = 1200;
 export const MAX_REPORT_GOAL = 300;
 
@@ -72,8 +73,14 @@ export const validatePeriod = (start: string, end: string, today: string): strin
   if (end > today) return 'Bitiş tarihi bugünden sonra olamaz.';
   const days = periodDayCount(start, end);
   if (days < REPORT_MIN_DAYS) return `Dönem en az ${REPORT_MIN_DAYS} gün olmalı.`;
-  if (days > REPORT_MAX_DAYS) return `Dönem en fazla ${REPORT_MAX_DAYS} gün olabilir.`;
   return null;
+};
+
+// Varsayılan dönem başı: ilk kayıt günü. Kayıt yoksa ya da dönem en kısa süreden kısa kalıyorsa geriye uzatılır.
+export const defaultPeriodStart = (firstRecordDate: string | null, end: string): string => {
+  if (!firstRecordDate || firstRecordDate > end) return addDays(end, -(REPORT_DEFAULT_DAYS - 1));
+  const latestStart = addDays(end, -(REPORT_MIN_DAYS - 1));
+  return firstRecordDate < latestStart ? firstRecordDate : latestStart;
 };
 
 // Dönemdeki ölçümlerin seyri. Dönem başındaki durumu göstermek için, dönemden önceki son ölçüm başlangıç değeri sayılır.

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ClientInsightsResult, DailyAdherence, Insight } from '@/lib/clientInsights';
 import {
   buildAdherence, buildMeasurementSeries, buildReportSnapshot, formatChange, formatValue,
-  parseReportSnapshot, periodDayCount, reportHighlights, validatePeriod,
+  defaultPeriodStart, parseReportSnapshot, periodDayCount, reportHighlights, validatePeriod,
 } from '@/lib/progressReport';
 
 const m = (measured_at: string, weight_kg: number | null, body_fat_pct: number | null = null, muscle_mass_kg: number | null = null) =>
@@ -23,7 +23,8 @@ describe('dönem', () => {
   it('geçersiz dönemleri reddeder', () => {
     expect(validatePeriod('2026-11-01', '2026-11-30', '2026-12-09')).toBeNull();
     expect(validatePeriod('2026-11-28', '2026-11-30', '2026-12-09')).toMatch(/en az 7 gün/);
-    expect(validatePeriod('2026-06-01', '2026-11-30', '2026-12-09')).toMatch(/en fazla 92 gün/);
+    // Rapor tüm kayıtlara bakabilir; dönemin üst sınırı yoktur
+    expect(validatePeriod('2025-06-01', '2026-11-30', '2026-12-09')).toBeNull();
     expect(validatePeriod('2026-12-01', '2026-12-20', '2026-12-09')).toMatch(/bugünden sonra/);
   });
 });
@@ -119,5 +120,16 @@ describe('biçimlendirme', () => {
     expect(formatChange(-2.3, 'kg')).toBe('−2,3 kg');
     expect(formatChange(1.5, '%')).toBe('+1,5 puan');
     expect(formatChange(0, 'kg')).toBe('değişmedi');
+  });
+});
+
+describe('defaultPeriodStart', () => {
+  it('ilk kayıt gününden başlar', () => {
+    expect(defaultPeriodStart('2026-03-14', '2026-12-08')).toBe('2026-03-14');
+  });
+  it('kayıt yoksa son 30 günü, kayıt çok yeniyse en kısa dönemi verir', () => {
+    expect(defaultPeriodStart(null, '2026-12-08')).toBe('2026-11-09');
+    expect(defaultPeriodStart('2026-12-06', '2026-12-08')).toBe('2026-12-02');
+    expect(validatePeriod(defaultPeriodStart('2026-12-06', '2026-12-08'), '2026-12-08', '2026-12-09')).toBeNull();
   });
 });

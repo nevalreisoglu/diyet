@@ -53,16 +53,16 @@ const find = (insights: Insight[], kind: InsightKind) => insights.find((i) => i.
 describe('computeClientInsights', () => {
   it('14 günden az kayıtta örüntü üretmez', () => {
     const days = build((date, offset) => (offset <= 13 ? typicalDay(date) : null));
-    const result = computeClientInsights({ today: TODAY, days });
+    const result = computeClientInsights({ windowDays: 28, today: TODAY, days });
     expect(result).toEqual({ status: 'insufficient', loggedDays: 13, requiredDays: 14 });
   });
 
   it('hiç veri yokken çökmeden yetersiz veri döner', () => {
-    expect(computeClientInsights({ today: TODAY, days: [] })).toEqual({ status: 'insufficient', loggedDays: 0, requiredDays: 14 });
+    expect(computeClientInsights({ windowDays: 28, today: TODAY, days: [] })).toEqual({ status: 'insufficient', loggedDays: 0, requiredDays: 14 });
   });
 
   describe('28 gün kayıtlı danışan', () => {
-    const result = computeClientInsights({ today: TODAY, days: build((date) => typicalDay(date)) });
+    const result = computeClientInsights({ windowDays: 28, today: TODAY, days: build((date) => typicalDay(date)) });
     if (result.status !== 'ok') throw new Error('örüntü bekleniyordu');
     const { insights, metrics } = result;
 
@@ -148,7 +148,7 @@ describe('computeClientInsights', () => {
       if (offset > 7) return day;
       return { date, plan: PLAN, logs: [log('breakfast', 'Yumurta', date, '08:00')] };
     });
-    const result = computeClientInsights({ today: TODAY, days });
+    const result = computeClientInsights({ windowDays: 28, today: TODAY, days });
     if (result.status !== 'ok') throw new Error('örüntü bekleniyordu');
     expect(result.metrics.last7Pct).toBe(14);
     const insight = find(result.insights, 'trend')!;
@@ -160,7 +160,7 @@ describe('computeClientInsights', () => {
   it('kayıtsız aralığı ve son kaydı raporlar; kayıtsız gün uyumu düşürmez', () => {
     // Son 4 gün ve ortada 5 günlük bir aralık kayıtsız
     const days = build((date, offset) => (offset <= 4 || (offset >= 15 && offset <= 19) ? null : typicalDay(date)));
-    const result = computeClientInsights({ today: TODAY, days });
+    const result = computeClientInsights({ windowDays: 28, today: TODAY, days });
     if (result.status !== 'ok') throw new Error('örüntü bekleniyordu');
     const insight = find(result.insights, 'logging')!;
     expect(insight.text).toBe('Son 28 günün 19 gününde kayıt var; en uzun kayıtsız aralık 5 gün, son kayıt 5 gün önce.');
@@ -175,7 +175,7 @@ describe('computeClientInsights', () => {
       ...build((date, offset) => (offset <= 3 ? null : typicalDay(date))),
       { date: TODAY, plan: PLAN, logs: [log('breakfast', 'Yumurta', TODAY, '08:00')] },
     ];
-    const result = computeClientInsights({ today: TODAY, days });
+    const result = computeClientInsights({ windowDays: 28, today: TODAY, days });
     if (result.status !== 'ok') throw new Error('örüntü bekleniyordu');
     expect(result.metrics.lastLogDate).toBe(TODAY);
     expect(find(result.insights, 'logging')!.text).toContain('son kayıt bugün');
@@ -192,7 +192,7 @@ describe('computeClientInsights', () => {
         log('dinner', 'Köfte', date, '22:45'),
       ],
     }));
-    const result = computeClientInsights({ today: TODAY, days });
+    const result = computeClientInsights({ windowDays: 28, today: TODAY, days });
     if (result.status !== 'ok') throw new Error('örüntü bekleniyordu');
     const insight = find(result.insights, 'log_times')!;
     expect(insight.text).toContain('toplu giriliyor');
@@ -202,7 +202,7 @@ describe('computeClientInsights', () => {
 
   it('plan yoksa uyum örüntüsü uydurmaz, kayıt düzenini yine verir', () => {
     const days = build((date) => ({ ...typicalDay(date), plan: [] }));
-    const result = computeClientInsights({ today: TODAY, days });
+    const result = computeClientInsights({ windowDays: 28, today: TODAY, days });
     if (result.status !== 'ok') throw new Error('örüntü bekleniyordu');
     const kinds = result.insights.map((i) => i.kind);
     expect(kinds).toContain('no_plan');
@@ -215,8 +215,8 @@ describe('computeClientInsights', () => {
     // Hafta sonu öğlen "ızgara tavuk" yerine lahmacun yeniyor; diyetisyen bunu eşdeğer saymış
     const equivalents = buildEquivalenceMap([{ planned_name_normalized: 'ızgara tavuk', substitute_name_normalized: 'lahmacun' }]);
     const days = build((date) => typicalDay(date));
-    const before = computeClientInsights({ today: TODAY, days });
-    const after = computeClientInsights({ today: TODAY, days, equivalents });
+    const before = computeClientInsights({ windowDays: 28, today: TODAY, days });
+    const after = computeClientInsights({ windowDays: 28, today: TODAY, days, equivalents });
     if (before.status !== 'ok' || after.status !== 'ok') throw new Error('örüntü bekleniyordu');
 
     it('geçmiş günlerin uyumu değişime göre yükselir', () => {
@@ -242,8 +242,36 @@ describe('computeClientInsights', () => {
   });
 
   it('diyetisyenin verdiği öğün adlarını kullanır', () => {
-    const result = computeClientInsights({ today: TODAY, days: build((date) => typicalDay(date)), mealLabels: { snack2: 'İkindi' } });
+    const result = computeClientInsights({ windowDays: 28, today: TODAY, days: build((date) => typicalDay(date)), mealLabels: { snack2: 'İkindi' } });
     if (result.status !== 'ok') throw new Error('örüntü bekleniyordu');
     expect(find(result.insights, 'skipped_meal')!.text).toContain('İkindi');
+  });
+});
+
+describe('bir haftalık pencere (varsayılan)', () => {
+  it('varsayılan pencere son 7 gündür ve en az 3 kayıtlı gün ister', () => {
+    const two = computeClientInsights({ today: TODAY, days: build((date, offset) => (offset <= 2 ? typicalDay(date) : null)) });
+    expect(two).toEqual({ status: 'insufficient', loggedDays: 2, requiredDays: 3 });
+  });
+
+  it('yalnızca son 7 günü sayar; eğilim için önceki haftayı da okur', () => {
+    const result = computeClientInsights({ today: TODAY, days: build((date) => typicalDay(date)) });
+    if (result.status !== 'ok') throw new Error('örüntü bekleniyordu');
+    expect(result.metrics.loggedDays).toBe(7);
+    expect(find(result.insights, 'logging')!.text).toContain('Son 7 günün 7 gününde kayıt var');
+    expect(find(result.insights, 'logging')!.severity).toBe('positive');
+    expect(result.metrics.prev7Pct).not.toBeNull();
+    expect(find(result.insights, 'trend')).toBeDefined();
+    // Dayanak günler (eğilim dışında) pencerenin dışına taşmaz
+    const windowStart = addDays(TODAY, -7);
+    for (const insight of result.insights.filter((i) => i.kind !== 'trend')) {
+      for (const e of insight.evidence) expect(e.date >= windowStart).toBe(true);
+    }
+  });
+
+  it('önceki hafta verilmediyse eğilim üretmez', () => {
+    const result = computeClientInsights({ today: TODAY, days: build((date, offset) => (offset <= 7 ? typicalDay(date) : null)) });
+    if (result.status !== 'ok') throw new Error('örüntü bekleniyordu');
+    expect(find(result.insights, 'trend')).toBeUndefined();
   });
 });

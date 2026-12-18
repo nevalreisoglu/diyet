@@ -80,8 +80,8 @@ const FeatureGrid = ({ features }: { features: Feature[] }) => (
 
 const previewInsights = [
   { dot: 'bg-red-500', label: 'Öncelikli', text: 'Hafta sonu uyumu %48, hafta içi %82.' },
-  { dot: 'bg-amber-500', label: 'Dikkat', text: 'Son 4 haftada ikindi ara öğününü 11 kez atladı.' },
-  { dot: 'bg-green-500', label: 'Güçlü yön', text: '28 günün 25 gününde kayıt tuttu.' },
+  { dot: 'bg-amber-500', label: 'Dikkat', text: 'Bu hafta ikindi ara öğününü 4 kez atladı.' },
+  { dot: 'bg-green-500', label: 'Güçlü yön', text: '7 günün 6 gününde kayıt tuttu.' },
 ];
 
 // Diyetisyenin "Tanı" ekranının temsili önizlemesi (örnek danışan, örnek veriler)

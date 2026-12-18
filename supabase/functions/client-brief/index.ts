@@ -123,7 +123,7 @@ serve(async (req) => {
 
     const prompt = `Sen deneyimli bir diyetisyenin asistanısın. Diyetisyen birazdan danışanıyla görüşecek; ona danışanı 30 saniyede hatırlatacak bir özet yaz. Türkçe yaz, diyetisyene hitap et ("danışanınız" de), danışanın adını kullanma.
 
-Son 28 günün kayıtlarından kodla çıkarılmış örüntüler (sayılar kesindir, değiştirme):
+Son 7 günün kayıtlarından kodla çıkarılmış örüntüler (sayılar kesindir, değiştirme):
 ${insights.map((i) => `- [${SEVERITY_LABELS[i.severity]}] ${i.text}`).join('\n')}
 
 Son ölçümler:
