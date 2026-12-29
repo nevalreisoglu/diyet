@@ -14,6 +14,7 @@ import { MAX_MEAL_OPTIONS, calorieRange, formatRange, splitOptions } from '@/lib
 import { countDaysWithPlan } from '@/hooks/usePlanTemplates';
 import { overwriteWarning } from '@/lib/planTemplates';
 import { PlanTemplateActions } from '@/components/dietitian/PlanTemplateActions';
+import { MealTimeEditor } from '@/components/MealTimeEditor';
 
 const mealTypes: MealType[] = ['breakfast', 'snack1', 'lunch', 'snack2', 'dinner', 'snack3'];
 
@@ -254,6 +255,13 @@ export const PlanEditor = ({ dietitianId, clientId, date, onDateChange, onTempla
                       <span>{mealTypeIcons[mealType]} {labelOf(mealType)}</span>
                     )}
                     <span className="flex shrink-0 items-center gap-1.5 text-xs font-normal text-muted-foreground">
+                      {plan.labelsSupported && (
+                        <MealTimeEditor
+                          scheduledTime={plan.mealTimes[mealType] ?? null}
+                          onSave={(time) => plan.setMealTime(mealType, time)}
+                          onClear={() => plan.setMealTime(mealType, null)}
+                        />
+                      )}
                       {items.some(hasMacros) && <span className="text-foreground/80 tabular-nums">{formatMacroRange(mealMacros)}</span>}
                       {range.max > 0 && <span className="text-[10px] text-muted-foreground/70 tabular-nums">{formatRange(range)} kcal</span>}
                       <button type="button" onClick={() => hideMeal(mealType)} disabled={plan.saving} className="p-1 rounded hover:text-destructive hover:bg-destructive/10" aria-label={`${labelOf(mealType)} öğününü kaldır`} title="Öğünü kaldır">

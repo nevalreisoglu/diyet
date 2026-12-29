@@ -21,6 +21,9 @@ export interface StarterTemplate {
   notes: string[];
 }
 
+// Hazır şablonların öğün saatleri; diyetisyen plan ekranında her öğünün saatini değiştirebilir
+export const STARTER_MEAL_TIMES: Record<StarterMeal, string> = { breakfast: '08:00', snack1: '10:30', lunch: '13:00', snack2: '16:00', dinner: '19:30' };
+
 // İkindi ve akşam seçenekleri bir gün kaydırılır ki aynı günde hep aynı eşleşmeler oluşmasın
 const ROTATION_OFFSET: Record<StarterMeal, number> = { breakfast: 0, snack1: 0, lunch: 0, snack2: 1, dinner: 1 };
 
@@ -50,7 +53,7 @@ export const expandStarter = (starter: StarterTemplate): { rows: TemplateRow[]; 
       }
     }
     // Hazır şablonlar 5 öğünlüdür; kullanılmayan üçüncü ara öğün kartı gizlenir
-    mealLabels[String(day)] = { _hidden: ['snack3'] };
+    mealLabels[String(day)] = { _hidden: ['snack3'], _times: { ...STARTER_MEAL_TIMES } };
   }
   return { rows, mealLabels };
 };

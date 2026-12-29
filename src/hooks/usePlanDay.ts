@@ -3,8 +3,9 @@ import { hasMacros } from '@/lib/macros';
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
-import { MAX_MEAL_LABEL_LENGTH, MealLabels, MealType, mealTypeLabels } from '@/types/nutrition';
+import { MAX_MEAL_LABEL_LENGTH, MealLabels, MealTimes, MealType, mealTypeLabels } from '@/types/nutrition';
 import { addDays } from '@/lib/dates';
+import { TIMES_KEY, TIME_PATTERN, parseTimes } from '@/lib/mealTimes';
 
 export interface PlanItem {
   id: string;
@@ -23,6 +24,8 @@ export interface PlanDay {
   plan_date: string;
   note: string | null;
   meal_labels: MealLabels;
+  /** Diyetisyenin öğünlere verdiği saatler */
+  meal_times: MealTimes;
   /** Diyetisyenin bu gün için kaldırdığı öğün kartları; hiç ayarlanmadıysa null */
   hidden_meals: MealType[] | null;
 }
@@ -66,9 +69,13 @@ const parseHidden = (raw: unknown): MealType[] | null => {
   if (!Array.isArray(value)) return null;
   return (Object.keys(mealTypeLabels) as MealType[]).filter((m) => value.includes(m));
 };
-const mealSettings = (labels: MealLabels, hidden: MealType[] | null) => ({ ...labels, ...(hidden ? { [HIDDEN_KEY]: hidden } : {}) });
+const mealSettings = (labels: MealLabels, hidden: MealType[] | null, times: MealTimes = {}) => ({
+  ...labels,
+  ...(hidden ? { [HIDDEN_KEY]: hidden } : {}),
+  ...(Object.keys(times).length > 0 ? { [TIMES_KEY]: times } : {}),
+});
 
-const toPlanDay = (row: any): PlanDay => ({ id: row.id, plan_date: row.plan_date, note: row.note ?? null, meal_labels: parseLabels(row.meal_labels), hidden_meals: parseHidden(row.meal_labels) });
+const toPlanDay = (row: any): PlanDay => ({ id: row.id, plan_date: row.plan_date, note: row.note ?? null, meal_labels: parseLabels(row.meal_labels), meal_times: parseTimes(row.meal_labels), hidden_meals: parseHidden(row.meal_labels) });
 
 const DAY_COLUMNS = 'id, plan_date, note';
 
@@ -90,9 +97,10 @@ export const fetchPlanForDate = async (clientId: string, date: string) => {
   }
   if (error) throw error;
   if (!dayRow) {
-    // Planı olmayan gün, öğün adlarını ve kaldırılan öğünleri bir önceki planlı günden devralır
+    // Planı olmayan gün, öğün adlarını, saatlerini ve kaldırılan öğünleri bir önceki planlı günden devralır
     let labels: MealLabels = {};
     let hiddenMeals: MealType[] | null = null;
+    let times: MealTimes = {};
     if (labelsSupported) {
       const { data: previous } = await supabase
         .from('plan_days')
@@ -104,8 +112,9 @@ export const fetchPlanForDate = async (clientId: string, date: string) => {
         .maybeSingle();
       labels = parseLabels(previous?.meal_labels);
       hiddenMeals = parseHidden(previous?.meal_labels);
+      times = parseTimes(previous?.meal_labels);
     }
-    return { day: null as PlanDay | null, items: [] as PlanItem[], optionsSupported: true, labels, hiddenMeals, labelsSupported };
+    return { day: null as PlanDay | null, items: [] as PlanItem[], optionsSupported: true, labels, hiddenMeals, times, labelsSupported };
   }
   const day = toPlanDay(dayRow);
   const baseColumns = 'id, meal_type, name, calories, protein, carbs, fat, sort_order';
@@ -127,6 +136,7 @@ export const fetchPlanForDate = async (clientId: string, date: string) => {
     day,
     labels: day.meal_labels,
     hiddenMeals: day.hidden_meals,
+    times: day.meal_times,
     labelsSupported,
     items: (items ?? []).map((i: any) => ({ ...i, protein: num(i.protein), carbs: num(i.carbs), fat: num(i.fat), option_group: i.option_group ?? 1 })) as PlanItem[],
     optionsSupported,
@@ -144,6 +154,7 @@ export const usePlanDay = (dietitianId: string | undefined, clientId: string | u
   const [saving, setSaving] = useState(false);
   const [optionsSupported, setOptionsSupported] = useState(true);
   const [mealLabels, setMealLabels] = useState<MealLabels>({});
+  const [mealTimes, setMealTimes] = useState<MealTimes>({});
   const [hiddenMeals, setHiddenMealsState] = useState<MealType[] | null>(null);
   const [labelsSupported, setLabelsSupported] = useState(true);
   const { toast } = useToast();
@@ -156,6 +167,7 @@ export const usePlanDay = (dietitianId: string | undefined, clientId: string | u
       setItems(result.items);
       setOptionsSupported(result.optionsSupported);
       setMealLabels(result.labels);
+      setMealTimes(result.times);
       setHiddenMealsState(result.hiddenMeals);
       setLabelsSupported(result.labelsSupported);
     } catch (error) {
@@ -174,17 +186,17 @@ export const usePlanDay = (dietitianId: string | undefined, clientId: string | u
     if (!dietitianId || !clientId) throw new Error('Oturum gerekli');
     if (targetDate === date && day) return day;
     // Yeni açılan gün, ekranda görünen (devralınan) öğün adları ve kaldırılan öğünlerle başlar
-    const inherit = labelsSupported && targetDate === date && (Object.keys(mealLabels).length > 0 || hiddenMeals !== null);
+    const inherit = labelsSupported && targetDate === date && (Object.keys(mealLabels).length > 0 || hiddenMeals !== null || Object.keys(mealTimes).length > 0);
     const { data, error }: { data: any; error: any } = await supabase
       .from('plan_days')
-      .upsert({ client_id: clientId, dietitian_id: dietitianId, plan_date: targetDate, ...(inherit ? { meal_labels: mealSettings(mealLabels, hiddenMeals) } : {}) }, { onConflict: 'client_id,plan_date' })
+      .upsert({ client_id: clientId, dietitian_id: dietitianId, plan_date: targetDate, ...(inherit ? { meal_labels: mealSettings(mealLabels, hiddenMeals, mealTimes) } : {}) }, { onConflict: 'client_id,plan_date' })
       .select(labelsSupported ? `${DAY_COLUMNS}, meal_labels` : DAY_COLUMNS)
       .single();
     if (error) throw error;
     const created = toPlanDay(data);
     if (targetDate === date) setDay(created);
     return created;
-  }, [dietitianId, clientId, date, day, labelsSupported, mealLabels, hiddenMeals]);
+  }, [dietitianId, clientId, date, day, labelsSupported, mealLabels, hiddenMeals, mealTimes]);
 
   // notify verilirse ve işlem false dönmediyse danışana (seyreltilmiş) bildirim gider
   const run = async (label: string, fn: () => Promise<void | false>, notify?: { kind: ClientPushKind; dates: string | string[] }) => {
@@ -242,14 +254,24 @@ export const usePlanDay = (dietitianId: string | undefined, clientId: string | u
     const clean = label.trim().slice(0, MAX_MEAL_LABEL_LENGTH);
     if (clean && clean !== mealTypeLabels[mealType]) next[mealType] = clean;
     else delete next[mealType];
-    const { error } = await supabase.from('plan_days').update({ meal_labels: mealSettings(next, hiddenMeals), updated_at: new Date().toISOString() }).eq('id', d.id);
+    const { error } = await supabase.from('plan_days').update({ meal_labels: mealSettings(next, hiddenMeals, mealTimes), updated_at: new Date().toISOString() }).eq('id', d.id);
     if (error) throw error;
   });
 
   // Kaldırılan öğün kartlarını kaydeder; danışan ekranında da bu öğünler gizlenir
   const setHiddenMeals = (next: MealType[]) => run('Öğün kartlarını kaydetme', async () => {
     const d = await ensureDay();
-    const { error } = await supabase.from('plan_days').update({ meal_labels: mealSettings(mealLabels, next), updated_at: new Date().toISOString() }).eq('id', d.id);
+    const { error } = await supabase.from('plan_days').update({ meal_labels: mealSettings(mealLabels, next, mealTimes), updated_at: new Date().toISOString() }).eq('id', d.id);
+    if (error) throw error;
+  });
+
+  // Öğüne saat verir ya da (time boşsa) saati kaldırır; danışan ekranında öğün kartında görünür
+  const setMealTime = (mealType: MealType, time: string | null) => run('Öğün saatini kaydetme', async () => {
+    const d = await ensureDay();
+    const next: MealTimes = { ...mealTimes };
+    if (time && TIME_PATTERN.test(time.slice(0, 5))) next[mealType] = time.slice(0, 5);
+    else delete next[mealType];
+    const { error } = await supabase.from('plan_days').update({ meal_labels: mealSettings(mealLabels, hiddenMeals, next), updated_at: new Date().toISOString() }).eq('id', d.id);
     if (error) throw error;
   });
 
@@ -296,7 +318,7 @@ export const usePlanDay = (dietitianId: string | undefined, clientId: string | u
         await supabase.from('plan_days').update({ note: day.note }).eq('id', d.id);
       }
       if (labelsSupported) {
-        const { error } = await supabase.from('plan_days').update({ meal_labels: mealSettings(mealLabels, hiddenMeals) }).eq('id', d.id);
+        const { error } = await supabase.from('plan_days').update({ meal_labels: mealSettings(mealLabels, hiddenMeals, mealTimes) }).eq('id', d.id);
         if (error) throw error;
       }
     }
@@ -338,5 +360,5 @@ export const usePlanDay = (dietitianId: string | undefined, clientId: string | u
     if (error) throw error;
   });
 
-  return { day, items, loading, saving, optionsSupported, mealLabels, hiddenMeals, labelsSupported, addItems, removeItem, removeMeal, renameMeal, setHiddenMeals, saveNote, clearDay, copyTo, copyToNextDays, estimateMissing, updateNutrition, refetch };
+  return { day, items, loading, saving, optionsSupported, mealLabels, mealTimes, hiddenMeals, labelsSupported, addItems, removeItem, removeMeal, renameMeal, setHiddenMeals, setMealTime, saveNote, clearDay, copyTo, copyToNextDays, estimateMissing, updateNutrition, refetch };
 };

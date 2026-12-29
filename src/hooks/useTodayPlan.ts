@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useCustomFoods, CustomFood } from '@/hooks/useCustomFoods';
 import { fetchPlanForDate, PlanDay } from '@/hooks/usePlanDay';
-import { MealLabels, MealType } from '@/types/nutrition';
+import { MealLabels, MealTimes, MealType } from '@/types/nutrition';
 import { todayStr } from '@/lib/dates';
 import { selectTodayGroup } from '@/lib/dayPlan';
 
@@ -14,15 +14,17 @@ export const useTodayPlan = (userId: string | undefined) => {
   const [planDay, setPlanDay] = useState<PlanDay | null>(null);
   const [planLabels, setPlanLabels] = useState<MealLabels>({});
   const [planHidden, setPlanHidden] = useState<MealType[]>([]);
+  const [planTimes, setPlanTimes] = useState<MealTimes>({});
   const [planLoading, setPlanLoading] = useState(true);
 
   const refetch = useCallback(async () => {
     if (!userId) return;
     try {
-      const { day, items, labels, hiddenMeals } = await fetchPlanForDate(userId, todayStr());
+      const { day, items, labels, hiddenMeals, times } = await fetchPlanForDate(userId, todayStr());
       setPlanDay(day);
       setPlanLabels(labels);
       setPlanHidden(day ? hiddenMeals ?? [] : []);
+      setPlanTimes(day ? times : {});
       setPlanItems(items.map((i) => ({
         id: i.id,
         name: i.name,
@@ -54,6 +56,8 @@ export const useTodayPlan = (userId: string | undefined) => {
     note: planDay?.note ?? null,
     mealLabels: hasDietitianPlan ? planLabels : {},
     hiddenMeals: hasDietitianPlan ? planHidden : [],
+    /** Diyetisyenin bugünkü plana yazdığı öğün saatleri */
+    mealTimes: hasDietitianPlan ? planTimes : {},
     source,
     loading: ownLoading || planLoading,
     refetch,
