@@ -3,7 +3,8 @@ import { Check, ChevronDown, ChevronUp, Loader2, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { STARTER_TEMPLATES } from '@/content/starterTemplates';
-import { STARTER_DAY_COUNT, STARTER_MEALS, StarterTemplate, groupStarters, starterDayMeals, starterTemplateName } from '@/lib/starterTemplates';
+import { STARTER_DAY_COUNT, STARTER_MEALS, StarterTemplate, groupStarters, starterDayMeals, starterGuide, starterTemplateName } from '@/lib/starterTemplates';
+import { FOOD_RULE_KINDS, rulesOfKind } from '@/lib/foodRules';
 import { mealTypeLabels } from '@/types/nutrition';
 
 interface Props {
@@ -32,7 +33,7 @@ export const StarterTemplatesDialog = ({ open, onOpenChange, ownedNames, working
         <DialogHeader>
           <DialogTitle>Hazır şablonlar</DialogTitle>
           <DialogDescription>
-            {STARTER_DAY_COUNT} günlük, günde {STARTER_MEALS.length} öğünlü başlangıç planları. Şablonlarınıza ekleyin, danışana uygulayın ve plan ekranında dilediğiniz gibi değiştirin.
+            {STARTER_DAY_COUNT} günlük, günde {STARTER_MEALS.length} öğünlü başlangıç planları; besin listeleri ve danışan notlarıyla birlikte. Şablonlarınıza ekleyin, danışana uygulayın ve plan ekranında dilediğiniz gibi değiştirin.
             Besin değerleri uygulandıktan sonra plan ekranında hesaplanır.
           </DialogDescription>
         </DialogHeader>
@@ -69,16 +70,30 @@ export const StarterTemplatesDialog = ({ open, onOpenChange, ownedNames, working
                         onClick={() => setPreviewKey(previewing ? null : starter.key)}
                       >
                         {previewing ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-                        {previewing ? 'Önizlemeyi kapat' : '1. günü önizle'}
+                        {previewing ? 'Önizlemeyi kapat' : 'Önizle'}
                       </Button>
                       {previewing && (
                         <dl className="space-y-1.5 rounded-md bg-secondary/50 p-2.5 text-xs">
                           {starterDayMeals(starter, 0).map(({ mealType, foods }) => (
                             <div key={mealType}>
-                              <dt className="font-medium text-foreground">{mealTypeLabels[mealType]}</dt>
+                              <dt className="font-medium text-foreground">1. gün · {mealTypeLabels[mealType]}</dt>
                               <dd className="text-muted-foreground">{foods.join(' · ')}</dd>
                             </div>
                           ))}
+                          {FOOD_RULE_KINDS.map(({ kind, label }) => {
+                            const items = rulesOfKind(starterGuide(starter).rules, kind);
+                            if (items.length === 0) return null;
+                            return (
+                              <div key={kind}>
+                                <dt className="font-medium text-foreground">{label}</dt>
+                                <dd className="text-muted-foreground">{items.map((r) => r.name).join(' · ')}</dd>
+                              </div>
+                            );
+                          })}
+                          <div>
+                            <dt className="font-medium text-foreground">Danışan notları</dt>
+                            <dd className="text-muted-foreground">{starter.notes.join(' ')}</dd>
+                          </div>
                         </dl>
                       )}
                     </li>

@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { ArrowLeft, Loader2 } from 'lucide-react';
 import { ClientInsights } from '@/components/dietitian/ClientInsights';
 import { PlanEditor } from '@/components/dietitian/PlanEditor';
+import { ClientGuideEditor } from '@/components/dietitian/ClientGuideEditor';
 import { ClientTracking } from '@/components/dietitian/ClientTracking';
 import { ClientMeasurements } from '@/components/dietitian/ClientMeasurements';
 import { ClientReports } from '@/components/dietitian/ClientReports';
@@ -36,6 +37,8 @@ const ClientDetail = () => {
   const [profile, setProfile] = useState<ClientProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [planDate, setPlanDate] = useState(todayStr());
+  // Şablon uygulanınca beslenme rehberi yeniden yüklenir
+  const [guideVersion, setGuideVersion] = useState(0);
   // Bildirimden gelindiğinde doğrudan ilgili sekme açılır (?tab=messages)
   const [searchParams] = useSearchParams();
   const [tab, setTab] = useState(TABS.includes(searchParams.get('tab') ?? '') ? searchParams.get('tab')! : 'insights');
@@ -117,7 +120,10 @@ const ClientDetail = () => {
             <ClientInsights clientId={clientId} />
           </TabsContent>
           <TabsContent value="plan">
-            <PlanEditor dietitianId={user.id} clientId={clientId} date={planDate} onDateChange={setPlanDate} />
+            <div className="space-y-4">
+              <PlanEditor dietitianId={user.id} clientId={clientId} date={planDate} onDateChange={setPlanDate} onTemplateApplied={() => setGuideVersion((v) => v + 1)} />
+              <ClientGuideEditor key={guideVersion} dietitianId={user.id} clientId={clientId} />
+            </div>
           </TabsContent>
           <TabsContent value="tracking">
             <ClientTracking dietitianId={user.id} clientId={clientId} targetCalories={profile.target_calories ?? 2000} targetWaterMl={profile.target_water_ml ?? 2000} />

@@ -1,6 +1,7 @@
 // Hazır şablon içerikleri: diyetisyenin kütüphanesine kopyalayıp danışana göre düzenlediği başlangıç örnekleri.
 // Her öğün için birkaç seçenek yazılıdır; seçenekler 7 güne dönüşümlü dağıtılır (bkz. lib/starterTemplates).
 // Seçenek biçimi: "Besin: miktar; Besin: miktar". Besin değerleri yoktur; plan düzenleyicide hesaplanır.
+// rules: yasak / sınırlı / serbest besinler, "Besin | açıklama" biçiminde. notes: danışana gösterilecek notlar.
 import type { StarterTemplate } from '@/lib/starterTemplates';
 
 export const STARTER_TEMPLATES: StarterTemplate[] = [
@@ -35,7 +36,33 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
         "Izgara hindi veya tavuk: 120 g; Karabuğday pilavı: 4 yemek kaşığı; Mevsim salata: 1 büyük kase",
         "Kuru fasulye (az yağlı): 1 porsiyon; Bulgur pilavı: 3 yemek kaşığı; Çoban salata: 1 kase; Yoğurt: 1 kase"
       ]
-    }
+    },
+    "rules": {
+      "forbidden": [
+        "Şekerli içecekler | Gazlı içecek, hazır meyve suyu, şekerli soğuk çay",
+        "Şerbetli ve hamurlu tatlılar",
+        "Çay ve kahveye eklenen şeker"
+      ],
+      "limited": [
+        "Beyaz ekmek, pirinç pilavı, makarna | Tam tahıllı olanı tercih et, porsiyonu aşma",
+        "Patates ve mısır",
+        "Meyve | Günde 2–3 porsiyon, tek seferde 1 porsiyon",
+        "Kuru meyve, bal, reçel, pekmez",
+        "Taze sıkılmış meyve suyu | Meyvenin kendisini tercih et"
+      ],
+      "free": [
+        "Nişastasız sebzeler ve yeşil salata",
+        "Su, maden suyu, şekersiz çay ve bitki çayı",
+        "Kurubaklagiller | Porsiyon ölçüsünde",
+        "Tam tahıllar | Porsiyon ölçüsünde"
+      ]
+    },
+    "notes": [
+      "Öğün atlama; ana ve ara öğünleri yaklaşık aynı saatlerde ye.",
+      "Meyveyi tek başına değil, yoğurt, süt ya da kuruyemişle birlikte tüket.",
+      "Tabağının yarısı sebze ve salata olsun.",
+      "Kan şekeri ölçümlerini ve ilaç saatlerini hekiminin önerdiği şekilde sürdür."
+    ]
   },
   {
     "key": "gluten",
@@ -68,7 +95,32 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
         "Tavuk sote (unsuz): 1 porsiyon; Kinoa veya pirinç pilavı: 5 yemek kaşığı; Çoban salata: 1 kase",
         "Kuru fasulye: 1 porsiyon; Pirinç pilavı: 4 yemek kaşığı; Yoğurt: 1 kase; Yeşil salata: 1 kase"
       ]
-    }
+    },
+    "rules": {
+      "forbidden": [
+        "Buğday, arpa, çavdar ve ürünleri | Ekmek, makarna, bulgur, irmik, kuskus, erişte, börek, simit",
+        "Un ile bağlanmış çorba ve soslar",
+        "Malt içeren içecekler | Bira, malt içeceği",
+        "Normal yulaf | Sertifikalı glutensiz değilse"
+      ],
+      "limited": [
+        "İşlenmiş et ürünleri | Sucuk, salam, sosis, hazır köfte: etiketi kontrol et",
+        "Hazır sos, bulyon, baharat karışımı | Etiketi kontrol et",
+        "Sertifikalı glutensiz yulaf | Diyetisyenin önerdiği miktarda"
+      ],
+      "free": [
+        "Pirinç, mısır, karabuğday, kinoa, patates",
+        "Kurubaklagiller",
+        "Et, tavuk, balık, yumurta | İşlenmemiş ve unlanmamış",
+        "Süt, yoğurt, peynir",
+        "Sebze ve meyveler"
+      ]
+    },
+    "notes": [
+      "Paketli her üründe glutensiz ibaresini ve içindekiler listesini kontrol et.",
+      "Evde ayrı kesme tahtası, ekmek kızartıcı ve tereyağı/reçel kabı kullan; bulaşma en sık buradan olur.",
+      "Dışarıda yerken yemeğin unla bağlanıp bağlanmadığını ve aynı yağda kızartılıp kızartılmadığını sor."
+    ]
   },
   {
     "key": "laktoz",
@@ -101,7 +153,31 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
         "Tavuklu sebze sote: 1 porsiyon; Pirinç pilavı: 4 yemek kaşığı; Mevsim salata: 1 kase",
         "Zeytinyağlı ıspanak: 1 porsiyon; Yumurta: 1 adet; Tam buğday ekmeği: 1 dilim; Laktozsuz yoğurt: 1 kase"
       ]
-    }
+    },
+    "rules": {
+      "forbidden": [
+        "Normal süt",
+        "Dondurma, krema, kaymak",
+        "Sütlü tatlılar | Sütlaç, muhallebi, kazandibi"
+      ],
+      "limited": [
+        "Yoğurt, ayran, kefir | Kişisel toleransa göre küçük porsiyonla dene",
+        "Taze peynirler | Beyaz peynir, lor, labne",
+        "Süt tozu veya peynir altı suyu içeren paketli ürünler | Etiketi kontrol et"
+      ],
+      "free": [
+        "Laktozsuz süt, yoğurt ve peynir",
+        "Olgun ve sert peynirler | Eski kaşar, tulum",
+        "Kalsiyum eklenmiş bitkisel içecekler | Badem, soya, yulaf",
+        "Et, tavuk, balık, yumurta, kurubaklagil",
+        "Sebze, meyve ve tahıllar"
+      ]
+    },
+    "notes": [
+      "Tolerans kişiden kişiye değişir; yeni bir süt ürününü küçük porsiyonla ve yemekle birlikte dene.",
+      "Kalsiyum için laktozsuz süt ürünleri, susam/tahin, badem ve koyu yeşil yapraklı sebzeleri öne çıkar.",
+      "Paketli ürünlerde süt tozu, laktoz ve peynir altı suyu ifadelerine bak."
+    ]
   },
   {
     "key": "hipertansiyon",
@@ -134,7 +210,35 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
         "Tavuklu sebze sote: 1 porsiyon; Esmer pirinç pilavı: 4 yemek kaşığı; Mevsim salata: 1 kase",
         "Kuru fasulye (az yağlı, tuzsuz): 1 porsiyon; Bulgur pilavı: 4 yemek kaşığı; Çoban salata: 1 kase"
       ]
-    }
+    },
+    "rules": {
+      "forbidden": [
+        "Turşu ve salamura ürünler",
+        "İşlenmiş et ürünleri | Sucuk, salam, sosis, pastırma",
+        "Hazır çorba, bulyon ve hazır soslar",
+        "Cips, tuzlu kraker, tuzlu kuruyemiş",
+        "Sofrada yemeğe tuz eklemek"
+      ],
+      "limited": [
+        "Peynir ve zeytin | Az tuzlusunu seç ya da suda beklet",
+        "Ekmek | Tuzsuz ya da az tuzlu tercih et",
+        "Kırmızı et | Haftada 1–2 kez",
+        "Kahve ve koyu çay"
+      ],
+      "free": [
+        "Sebze ve meyveler",
+        "Kurubaklagiller ve tam tahıllar",
+        "Az yağlı süt, yoğurt, kefir",
+        "Balık ve derisiz tavuk",
+        "Tuzsuz çiğ kuruyemiş",
+        "Limon, sirke, taze ve kuru otlar, baharatlar | Tuz yerine lezzet için"
+      ]
+    },
+    "notes": [
+      "Günlük toplam tuz 5 gramı (yaklaşık 1 çay kaşığı) geçmesin; bunun çoğu hazır gıdalardan gelir.",
+      "Etiketlerde sodyum miktarına bak; yemekleri tuzsuz pişirip limon ve otlarla tatlandır.",
+      "Tansiyon ilaçlarını ve ölçümlerini hekiminin önerdiği şekilde sürdür."
+    ]
   },
   {
     "key": "kilo-verme",
@@ -167,7 +271,32 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
         "Tavuklu sebze sote: 1 porsiyon; Yoğurt: 1 kase; Mevsim salata: 1 kase",
         "Zeytinyağlı kabak: 1 porsiyon; Yoğurt: 1 kase; Tam buğday ekmeği: 1 ince dilim"
       ]
-    }
+    },
+    "rules": {
+      "forbidden": [
+        "Şekerli içecekler",
+        "Paketli atıştırmalıklar | Cips, bisküvi, gofret, çikolata",
+        "Hamur işi ve şerbetli tatlılar",
+        "Kızartmalar"
+      ],
+      "limited": [
+        "Ekmek, pilav, makarna | Planda yazan porsiyon kadar",
+        "Kuruyemiş | Günde 1 küçük avuç",
+        "Meyve | Günde 2–3 porsiyon",
+        "Zeytinyağı ve diğer yağlar | Ölçüyle"
+      ],
+      "free": [
+        "Sebze ve yeşil salata | Yağı ölçülü",
+        "Su, maden suyu",
+        "Şekersiz çay, bitki çayı, sade kahve"
+      ]
+    },
+    "notes": [
+      "Öğün atlama; uzun açlık bir sonraki öğünde fazla yemeye yol açar.",
+      "Yemeğe salata ya da çorbayla başla, yavaş ye.",
+      "Günde en az 2–2,5 litre su iç.",
+      "Yediklerini günlüğe düzenli yaz; diyetisyenin planı buna göre günceller."
+    ]
   },
   {
     "key": "kilo-alma",
@@ -200,7 +329,28 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
         "Tavuk sote: 1 büyük porsiyon; Makarna: 8 yemek kaşığı; Mevsim salata: 1 kase; Ayran: 1 su bardağı",
         "Kıymalı ıspanak: 1 porsiyon; Pirinç pilavı: 6 yemek kaşığı; Yoğurt: 1 kase; Tam buğday ekmeği: 1 dilim"
       ]
-    }
+    },
+    "rules": {
+      "forbidden": [],
+      "limited": [
+        "Yemekten hemen önce ve yemek sırasında bol sıvı | Çabuk doyurur",
+        "Çay ve kahve | Öğün aralarında, fazla olmadan",
+        "Besin değeri düşük abur cubur | Kalori için bunlara yaslanma"
+      ],
+      "free": [
+        "Kuruyemiş ve kuru meyve",
+        "Zeytinyağı, tahin, fıstık ezmesi, avokado",
+        "Tam yağlı süt, yoğurt, peynir",
+        "Yumurta, et, tavuk, balık, kurubaklagil",
+        "Pilav, makarna, ekmek, patates"
+      ]
+    },
+    "notes": [
+      "Günde 3 ana, 2–3 ara öğün ye; öğün atlama.",
+      "Yemeklere zeytinyağı, çorbalara yoğurt ya da süt ekleyerek porsiyonu büyütmeden enerjiyi artır.",
+      "Suyu öğün aralarında iç.",
+      "Düzenli direnç egzersizi alınan kilonun kas olarak kazanılmasına yardım eder."
+    ]
   },
   {
     "key": "hamilelik",
@@ -233,7 +383,35 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
         "Tavuklu sebze sote: 1 porsiyon; Pirinç pilavı: 4 yemek kaşığı; Mevsim salata: 1 kase; Yoğurt: 1 kase",
         "Zeytinyağlı taze fasulye: 1 porsiyon; Izgara köfte (iyi pişmiş): 3 adet; Yoğurt: 1 kase; Tam buğday ekmeği: 1 dilim"
       ]
-    }
+    },
+    "rules": {
+      "forbidden": [
+        "Alkol",
+        "Çiğ ya da az pişmiş et, tavuk, balık, yumurta | Çiğ köfte, suşi, rafadan yumurta",
+        "Pastörize edilmemiş süt ve peynir | Açık süt, köy peyniri",
+        "Cıva oranı yüksek balıklar | Kılıç balığı, köpek balığı, kral uskumru",
+        "İyi yıkanmamış çiğ sebze ve meyve"
+      ],
+      "limited": [
+        "Kafein | Günde yaklaşık 200 mg altında: 1–2 fincan kahve ya da 3–4 bardak açık çay",
+        "Karaciğer ve sakatat | A vitamini yüksek",
+        "Bitki çayları | Hekime ya da diyetisyene danışmadan içme",
+        "Ton balığı | Haftada sınırlı"
+      ],
+      "free": [
+        "İyi pişmiş et, tavuk ve balık",
+        "Pastörize süt, yoğurt, peynir",
+        "Tam pişmiş yumurta",
+        "Kurubaklagiller ve tam tahıllar",
+        "İyi yıkanmış sebze ve meyveler"
+      ]
+    },
+    "notes": [
+      "Çiğ sebze ve meyveyi bol suyla yıka; çiğ ve pişmiş gıdalar için ayrı kesme tahtası kullan.",
+      "Hekiminin önerdiği folik asit, demir ve diğer takviyeleri aksatma.",
+      "Mide bulantısında az ve sık ye; öğün atlama.",
+      "Haftada 2 kez iyi pişmiş balık tüketmeye çalış."
+    ]
   },
   {
     "key": "sporcu",
@@ -266,7 +444,30 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
         "Dana ızgara: 150 g; Bulgur pilavı: 6 yemek kaşığı; Yoğurt: 1 kase; Yeşil salata: 1 kase",
         "Izgara hindi veya tavuk: 150 g; Kuru fasulye: 1 küçük porsiyon; Pirinç pilavı: 6 yemek kaşığı; Çoban salata: 1 kase"
       ]
-    }
+    },
+    "rules": {
+      "forbidden": [],
+      "limited": [
+        "Alkol",
+        "Kızartma ve ağır yağlı yemekler | Özellikle antrenmandan önce",
+        "Çok lifli ve gaz yapan yiyecekler | Antrenmandan hemen önce",
+        "Şekerli içecekler | Antrenman dışında"
+      ],
+      "free": [
+        "Su",
+        "Pilav, makarna, ekmek, patates, yulaf",
+        "Tavuk, hindi, balık, yumurta, yağsız kırmızı et",
+        "Süt, yoğurt, kefir, ayran",
+        "Meyve ve sebzeler",
+        "Kurubaklagiller"
+      ]
+    },
+    "notes": [
+      "Antrenmandan 2–3 saat önce karbonhidrat ağırlıklı bir öğün, 30–60 dakika önce hafif bir ara öğün ye.",
+      "Antrenmandan sonraki 1 saat içinde protein ve karbonhidratı birlikte al.",
+      "Antrenman günlerinde su tüketimini artır; terle kaybettiğini yerine koy.",
+      "Kuşluk ara öğününü antrenman öncesine, ikindi ara öğününü antrenman sonrasına denk getir."
+    ]
   },
   {
     "key": "vejetaryen",
@@ -299,6 +500,29 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
         "Zeytinyağlı taze fasulye: 1 porsiyon; Haşlanmış yumurta: 1 adet; Yoğurt: 1 kase; Tam buğday ekmeği: 1 dilim",
         "Yeşil mercimek yemeği: 1 porsiyon; Pirinç pilavı: 4 yemek kaşığı; Cacık: 1 kase"
       ]
-    }
+    },
+    "rules": {
+      "forbidden": [
+        "Et, tavuk, balık ve deniz ürünleri",
+        "Et suyu, tavuk suyu ve bunlarla yapılan çorba ve pilavlar",
+        "Jelatin içeren ürünler | Etiketi kontrol et"
+      ],
+      "limited": [
+        "İşlenmiş hazır vejetaryen ürünler | Tuz ve katkı içeriğine bak",
+        "Beyaz ekmek, pilav, makarna | Tam tahıllı olanı tercih et"
+      ],
+      "free": [
+        "Kurubaklagiller | Mercimek, nohut, fasulye, barbunya",
+        "Yumurta, süt, yoğurt, peynir",
+        "Tofu ve soya ürünleri",
+        "Kuruyemiş ve tohumlar",
+        "Tam tahıllar, sebze ve meyveler"
+      ]
+    },
+    "notes": [
+      "Her ana öğünde bir protein kaynağı olsun: kurubaklagil, yumurta, süt ürünü ya da tofu.",
+      "Demir emilimi için kurubaklagil ve yeşil yapraklıları C vitamini kaynağıyla (limon, biber, portakal) birlikte ye; çayı yemekten 1 saat sonra iç.",
+      "B12 vitamini düzeyini hekiminle düzenli kontrol ettir."
+    ]
   }
 ];

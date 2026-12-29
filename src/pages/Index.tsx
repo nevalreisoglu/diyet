@@ -24,6 +24,7 @@ import { useDailyCoach, CoachStats } from '@/hooks/useDailyCoach';
 import { buildCoachMeals } from '@/lib/coachStats';
 import { todayStr } from '@/lib/dates';
 import { DailyCoachCard } from '@/components/DailyCoachCard';
+import { NutritionGuideCard } from '@/components/NutritionGuideCard';
 import { IntakeDialog } from '@/components/IntakeDialog';
 import { WeeklyCheckinCard } from '@/components/WeeklyCheckinCard';
 import { useMyVoice } from '@/hooks/useClientVoice';
@@ -188,6 +189,9 @@ const Index = () => {
           minutesSinceUpdate={coach.minutesSinceUpdate}
           onGenerate={() => coach.generate(buildCoachStats())}
         />
+
+        {/* Diyetisyenin besin listeleri ve notları */}
+        <NutritionGuideCard userId={user?.id} />
 
         {/* Trackers Section */}
         <section className="space-y-4">

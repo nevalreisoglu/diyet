@@ -31,6 +31,8 @@ interface Props {
   clientId: string;
   date: string;
   onDateChange: (date: string) => void;
+  /** Şablon uygulandıktan sonra çağrılır (ör. beslenme rehberini yenilemek için) */
+  onTemplateApplied?: () => void;
 }
 
 // Eski sürümde kaldırılan kartlar yalnızca bu cihazda saklanıyordu; kayıtlı gün ayarı yoksa buradan aktarılır
@@ -47,7 +49,7 @@ const readHidden = (clientId: string): MealType[] => {
 const splitEntries = (value: string) =>
   value.split(/[,;\n]+/).map((s) => s.trim()).filter(Boolean);
 
-export const PlanEditor = ({ dietitianId, clientId, date, onDateChange }: Props) => {
+export const PlanEditor = ({ dietitianId, clientId, date, onDateChange, onTemplateApplied }: Props) => {
   const plan = usePlanDay(dietitianId, clientId, date);
   const [note, setNote] = useState('');
   // Taslaklar "öğün:set" anahtarıyla tutulur
@@ -401,7 +403,7 @@ export const PlanEditor = ({ dietitianId, clientId, date, onDateChange }: Props)
         </div>
       )}
 
-      <PlanTemplateActions dietitianId={dietitianId} clientId={clientId} date={date} disabled={plan.saving} onApplied={plan.refetch} />
+      <PlanTemplateActions dietitianId={dietitianId} clientId={clientId} date={date} disabled={plan.saving} onApplied={() => { plan.refetch(); onTemplateApplied?.(); }} />
 
       <Card>
         <CardHeader className="py-3">

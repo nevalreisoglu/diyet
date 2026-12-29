@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { STARTER_TEMPLATES } from '@/content/starterTemplates';
 import { MAX_TEMPLATE_NAME, placeTemplate } from '@/lib/planTemplates';
-import { STARTER_DAY_COUNT, STARTER_MEALS, expandStarter, groupStarters, splitFoods, starterDayMeals, starterTemplateName } from '@/lib/starterTemplates';
+import { STARTER_DAY_COUNT, STARTER_MEALS, expandStarter, groupStarters, splitFoods, starterDayMeals, starterGuide, starterTemplateName } from '@/lib/starterTemplates';
+import { MAX_GUIDE_NOTE } from '@/lib/foodRules';
 
 describe('hazır şablon içeriği', () => {
   it('dokuz şablonun anahtarı ve adı benzersizdir, adlar şablon adı sınırına sığar', () => {
@@ -52,6 +53,22 @@ describe('expandStarter', () => {
     const days = placeTemplate('2026-12-28', rows, mealLabels);
     expect(days.map((d) => d.date)).toEqual(['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03']);
     expect(days.every((d) => d.rows.length > 0)).toBe(true);
+  });
+});
+
+describe('starterGuide', () => {
+  it('her şablonun notu ve serbest listesi vardır; açıklamalar besin adından ayrılır', () => {
+    for (const s of STARTER_TEMPLATES) {
+      const guide = starterGuide(s);
+      expect(guide.note.length, s.key).toBeGreaterThan(0);
+      expect(guide.note.length, s.key).toBeLessThanOrEqual(MAX_GUIDE_NOTE);
+      expect(guide.rules.some((r) => r.kind === 'free'), s.key).toBe(true);
+      expect(guide.rules.every((r) => !r.name.includes('|')), s.key).toBe(true);
+      const total = s.rules.forbidden.length + s.rules.limited.length + s.rules.free.length;
+      expect(guide.rules).toHaveLength(total);
+    }
+    const diabetes = starterGuide(STARTER_TEMPLATES[0]);
+    expect(diabetes.rules[0]).toEqual({ kind: 'forbidden', name: 'Şekerli içecekler', note: 'Gazlı içecek, hazır meyve suyu, şekerli soğuk çay' });
   });
 });
 

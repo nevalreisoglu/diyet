@@ -1,4 +1,5 @@
 import type { TemplateRow } from '@/lib/planTemplates';
+import { ClientGuide, FOOD_RULE_KINDS, FoodRule, parseFoodRules } from '@/lib/foodRules';
 
 // Hazır şablonlar: uygulamayla gelen başlangıç planları. İçerik content/starterTemplates içindedir;
 // burada yalnızca 7 günlük şablon satırlarına açma ve listeleme yardımcıları bulunur.
@@ -14,6 +15,10 @@ export interface StarterTemplate {
   description: string;
   /** Öğün başına seçenekler; her seçenek "Besin: miktar; Besin: miktar" biçimindedir */
   meals: Record<StarterMeal, string[]>;
+  /** Besin listeleri; her satır "Besin | açıklama" biçimindedir (açıklama isteğe bağlı) */
+  rules: Record<'forbidden' | 'limited' | 'free', string[]>;
+  /** Danışana gösterilecek notlar */
+  notes: string[];
 }
 
 // İkindi ve akşam seçenekleri bir gün kaydırılır ki aynı günde hep aynı eşleşmeler oluşmasın
@@ -48,6 +53,17 @@ export const expandStarter = (starter: StarterTemplate): { rows: TemplateRow[]; 
     mealLabels[String(day)] = { _hidden: ['snack3'] };
   }
   return { rows, mealLabels };
+};
+
+/** Hazır şablonun besin listeleri ve danışan notu: şablonla birlikte saklanır, uygulanınca danışanın rehberine eklenir */
+export const starterGuide = (starter: StarterTemplate): ClientGuide => {
+  const rules: FoodRule[] = FOOD_RULE_KINDS.flatMap(({ kind }) =>
+    (starter.rules?.[kind] ?? []).map((line) => {
+      const [name, note] = line.split('|').map((s) => s.trim());
+      return { kind, name, ...(note ? { note } : {}) };
+    }),
+  );
+  return { rules: parseFoodRules(rules), note: (starter.notes ?? []).join('\n') };
 };
 
 /** Şablonları kategoriye göre, içerik dosyasındaki sırayı koruyarak gruplar */
