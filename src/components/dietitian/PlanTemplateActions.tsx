@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BookmarkPlus, LayoutTemplate, Loader2 } from 'lucide-react';
+import { BookmarkPlus, LayoutTemplate, Loader2, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -21,7 +21,7 @@ interface Props {
 
 // "Şablon olarak kaydet" ve "Şablon uygula": bir danışanın planını başka danışanlarda yeniden kullanmak için
 export const PlanTemplateActions = ({ dietitianId, clientId, date, disabled, onApplied }: Props) => {
-  const { templates, available, working, saveFromClient, addStarter, targetDatesFor, apply } = usePlanTemplates(dietitianId);
+  const { templates, available, working, saveFromClient, addStarter, targetDatesFor, apply, remove } = usePlanTemplates(dietitianId);
   const [saveOpen, setSaveOpen] = useState(false);
   const [applyOpen, setApplyOpen] = useState(false);
   const [name, setName] = useState('');
@@ -41,6 +41,13 @@ export const PlanTemplateActions = ({ dietitianId, clientId, date, disabled, onA
   const ownedNames = new Set(templates.map((t) => t.name));
   const starters = STARTER_TEMPLATES.filter((s) => !ownedNames.has(starterTemplateName(s)));
   const starterId = (key: string) => `starter:${key}`;
+
+  // Şablon yalnızca diyetisyenin listesinden silinir; daha önce uygulandığı planlar etkilenmez.
+  // Silinen hazır şablon, "Hazır şablonlar" altında yeniden eklenebilir olarak görünür.
+  const removeTemplate = async (id: string, templateName: string) => {
+    if (!window.confirm(`"${templateName}" şablonu silinsin mi? Daha önce uygulandığı planlar etkilenmez.`)) return;
+    if (await remove(id)) setSelected((current) => (current === id ? null : current));
+  };
 
   const applySelected = async () => {
     if (!selected) return;
@@ -127,17 +134,28 @@ export const PlanTemplateActions = ({ dietitianId, clientId, date, disabled, onA
             {templates.length > 0 && (
               <ul className="space-y-1.5" role="listbox" aria-label="Şablonlarım">
                 {templates.map((t) => (
-                  <li key={t.id}>
+                  <li key={t.id} className="flex items-center gap-1">
                     <button
                       type="button"
                       role="option"
                       aria-selected={selected === t.id}
                       onClick={() => setSelected(t.id)}
-                      className={`w-full flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-left text-sm ${selected === t.id ? 'border-primary bg-primary/10' : 'border-border hover:bg-secondary/50'}`}
+                      className={`min-w-0 flex-1 flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-left text-sm ${selected === t.id ? 'border-primary bg-primary/10' : 'border-border hover:bg-secondary/50'}`}
                     >
                       <span className="font-medium text-foreground truncate">{t.name}</span>
                       <span className="text-xs text-muted-foreground shrink-0">{t.day_count} gün</span>
                     </button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive"
+                      disabled={working}
+                      onClick={() => removeTemplate(t.id, t.name)}
+                      aria-label={`${t.name} şablonunu sil`}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
                   </li>
                 ))}
               </ul>
