@@ -38,6 +38,16 @@ export const mealTypeLabels: Record<MealType, string> = {
 export type MealLabels = Partial<Record<MealType, string>>;
 export const MAX_MEAL_LABEL_LENGTH = 30;
 
+// Diyetisyenin plan gününde öğünlere verdiği saatler ("08:00" biçiminde)
+export type MealTimes = Partial<Record<MealType, string>>;
+
+/** Danışanın kendi belirlediği saat önceliklidir; yoksa diyetisyenin plandaki saati geçerli olur */
+export const withPlanTimes = (own: Record<MealType, string | null>, planTimes: MealTimes): Record<MealType, string | null> => {
+  const merged = { ...own };
+  for (const mealType of Object.keys(merged) as MealType[]) merged[mealType] = own[mealType] ?? planTimes[mealType] ?? null;
+  return merged;
+};
+
 export const mealLabel = (mealType: MealType, labels?: MealLabels | null) =>
   labels?.[mealType]?.trim() || mealTypeLabels[mealType];
 

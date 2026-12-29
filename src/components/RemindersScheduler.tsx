@@ -4,7 +4,7 @@ import { useMealSchedules } from '@/hooks/useMealSchedules';
 import { splitOptions } from '@/lib/planOptions';
 import { useTodayPlan } from '@/hooks/useTodayPlan';
 import { useReminderPrefs, ReminderPrefs } from '@/lib/reminderPrefs';
-import { MealType, mealTypeLabels, mealTypeIcons } from '@/types/nutrition';
+import { MealType, mealTypeLabels, mealTypeIcons, withPlanTimes } from '@/types/nutrition';
 import type { CustomFood } from '@/hooks/useCustomFoods';
 import {
   DailyReminder,
@@ -97,9 +97,10 @@ interface Props {
 export const RemindersScheduler = ({ userId }: Props) => {
   const { prefs } = useReminderPrefs();
   const { schedules } = useMealSchedules(userId);
-  const { plannedFoods } = useTodayPlan(userId);
+  const { plannedFoods, mealTimes } = useTodayPlan(userId);
 
-  const reminders = useMemo(() => buildReminders(prefs, schedules, plannedFoods), [prefs, schedules, plannedFoods]);
+  // Danışan saat belirlemediyse hatırlatıcı diyetisyenin plandaki saatine kurulur
+  const reminders = useMemo(() => buildReminders(prefs, withPlanTimes(schedules, mealTimes), plannedFoods), [prefs, schedules, mealTimes, plannedFoods]);
   const signature = JSON.stringify(reminders);
 
   useEffect(() => {

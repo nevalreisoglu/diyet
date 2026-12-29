@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { STARTER_TEMPLATES } from '@/content/starterTemplates';
 import { MAX_TEMPLATE_NAME, placeTemplate } from '@/lib/planTemplates';
-import { STARTER_DAY_COUNT, STARTER_MEALS, expandStarter, groupStarters, splitFoods, starterDayMeals, starterGuide, starterTemplateName } from '@/lib/starterTemplates';
+import { STARTER_DAY_COUNT, STARTER_MEALS, STARTER_MEAL_TIMES, expandStarter, groupStarters, splitFoods, starterDayMeals, starterGuide, starterTemplateName } from '@/lib/starterTemplates';
 import { MAX_GUIDE_NOTE } from '@/lib/foodRules';
+import { parseTimes } from '@/lib/mealTimes';
+import { withPlanTimes } from '@/types/nutrition';
 
 describe('hazır şablon içeriği', () => {
   it('dokuz şablonun anahtarı ve adı benzersizdir, adlar şablon adı sınırına sığar', () => {
@@ -27,11 +29,11 @@ describe('expandStarter', () => {
   const starter = STARTER_TEMPLATES[0];
   const { rows, mealLabels } = expandStarter(starter);
 
-  it('yedi günün her birine beş öğün yazar ve üçüncü ara öğünü gizler', () => {
+  it('yedi günün her birine beş öğün ve öğün saatlerini yazar, üçüncü ara öğünü gizler', () => {
     for (let day = 0; day < STARTER_DAY_COUNT; day++) {
       const meals = new Set(rows.filter((r) => r.day_offset === day).map((r) => r.meal_type));
       expect([...meals].sort()).toEqual([...STARTER_MEALS].sort());
-      expect(mealLabels[String(day)]).toEqual({ _hidden: ['snack3'] });
+      expect(mealLabels[String(day)]).toEqual({ _hidden: ['snack3'], _times: STARTER_MEAL_TIMES });
     }
   });
 
@@ -53,6 +55,21 @@ describe('expandStarter', () => {
     const days = placeTemplate('2026-12-28', rows, mealLabels);
     expect(days.map((d) => d.date)).toEqual(['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03']);
     expect(days.every((d) => d.rows.length > 0)).toBe(true);
+  });
+});
+
+describe('öğün saatleri', () => {
+  it('hazır şablon saatleri plan gününün ayarlarından okunur, geçersiz saatler atılır', () => {
+    const { mealLabels } = expandStarter(STARTER_TEMPLATES[0]);
+    expect(parseTimes(mealLabels['0'])).toEqual(STARTER_MEAL_TIMES);
+    expect(parseTimes({ _times: { breakfast: '08:15:00', lunch: '25:00', dinner: 'akşam', bilinmeyen: '09:00' } })).toEqual({ breakfast: '08:15' });
+    expect(parseTimes({ snack1: 'Kuşluk' })).toEqual({});
+    expect(parseTimes(null)).toEqual({});
+  });
+
+  it('danışanın kendi saati önceliklidir, yoksa plandaki saat kullanılır', () => {
+    const own = { breakfast: '07:00', lunch: null, dinner: null, snack1: null, snack2: null, snack3: null };
+    expect(withPlanTimes(own, { breakfast: '08:00', lunch: '13:00' })).toEqual({ ...own, lunch: '13:00' });
   });
 });
 

@@ -56,7 +56,7 @@ const Index = () => {
   const { targets: macroTargets } = useMacroTargets(user?.id);
 
   const { getScheduleForMeal, updateSchedule, clearSchedule } = useMealSchedules(user?.id);
-  const { plannedFoods: customFoods, note: planNote, source: planSource, dayLabel: planDayLabel, mealLabels, hiddenMeals } = useTodayPlan(user?.id);
+  const { plannedFoods: customFoods, note: planNote, source: planSource, dayLabel: planDayLabel, mealLabels, hiddenMeals, mealTimes: planTimes } = useTodayPlan(user?.id);
 
   const { waterIntake, targetWater } = useWaterData(user?.id);
   const { beverages } = useBeverageData(user?.id);
@@ -230,7 +230,7 @@ const Index = () => {
                 foods={getMealFoods(mealType)}
                 plannedFoods={customFoods.filter((f) => f.meal_type === mealType)}
                 equivalents={equivalents}
-                scheduledTime={getScheduleForMeal(mealType)}
+                scheduledTime={getScheduleForMeal(mealType) ?? planTimes[mealType] ?? null}
                 onAddFood={() => handleOpenAddFood(mealType)}
                 onAddPlannedFoods={(list) => addFoods(mealType, list.map((f) => ({ name: f.name, calories: f.calories, protein: f.protein, carbs: f.carbs, fat: f.fat, plan_item_id: f.id })))}
                 onRemoveFood={(foodId) => removeFood(mealType, foodId)}
