@@ -5,6 +5,7 @@ import { useToast } from '@/hooks/use-toast';
 import type { Json } from '@/integrations/supabase/types';
 import { addDays } from '@/lib/dates';
 import { buildTemplate, countOverwrites, MAX_TEMPLATE_NAME, placeTemplate, SourcePlanDay, TemplateRow } from '@/lib/planTemplates';
+import { expandStarter, STARTER_DAY_COUNT, StarterTemplate, starterTemplateName } from '@/lib/starterTemplates';
 
 export interface PlanTemplate {
   id: string;
@@ -68,6 +69,24 @@ export const usePlanTemplates = (dietitianId: string | undefined) => {
     }
   };
 
+  // Şablonu satırlarıyla birlikte yazar ve kimliğini döner
+  const insertTemplate = async (name: string, dayCount: number, rows: TemplateRow[], mealLabels: Record<string, Record<string, unknown>>) => {
+    if (!dietitianId) throw new Error('Oturum gerekli');
+    const { data: template, error: templateError } = await supabase
+      .from('plan_templates')
+      .insert({ dietitian_id: dietitianId, name: name.trim().slice(0, MAX_TEMPLATE_NAME), day_count: dayCount, meal_labels: mealLabels as Json })
+      .select('id')
+      .single();
+    if (templateError) throw templateError;
+    const { error: itemsError } = await supabase.from('plan_template_items').insert(rows.map((r) => ({ ...r, template_id: template.id })));
+    if (itemsError) {
+      // Satırları yazılamayan boş şablon bırakılmaz
+      await supabase.from('plan_templates').delete().eq('id', template.id);
+      throw itemsError;
+    }
+    return template.id as string;
+  };
+
   // Danışanın startDate'ten başlayan dayCount günlük planını şablon olarak kaydeder
   const saveFromClient = (clientId: string, startDate: string, dayCount: number, name: string) => run('Şablon kaydetme', async () => {
     if (!dietitianId) throw new Error('Oturum gerekli');
@@ -85,22 +104,26 @@ export const usePlanTemplates = (dietitianId: string | undefined) => {
       toast({ title: 'Kaydedilecek plan yok', description: 'Seçilen günlerde plan satırı bulunmuyor.', variant: 'destructive' });
       return false;
     }
-    const { data: template, error: templateError } = await supabase
-      .from('plan_templates')
-      .insert({ dietitian_id: dietitianId, name: name.trim().slice(0, MAX_TEMPLATE_NAME), day_count: dayCount, meal_labels: mealLabels as Json })
-      .select('id')
-      .single();
-    if (templateError) throw templateError;
-    const { error: itemsError } = await supabase.from('plan_template_items').insert(rows.map((r) => ({ ...r, template_id: template.id })));
-    if (itemsError) {
-      // Satırları yazılamayan boş şablon bırakılmaz
-      await supabase.from('plan_templates').delete().eq('id', template.id);
-      throw itemsError;
-    }
+    await insertTemplate(name, dayCount, rows, mealLabels);
     const plannedDays = new Set(rows.map((r) => r.day_offset)).size;
     toast({ title: 'Şablon kaydedildi', description: `"${name.trim()}" — ${dayCount} günün ${plannedDays} gününde plan var, ${rows.length} satır.` });
     await refetch();
     return true;
+  });
+
+  // Hazır şablonu diyetisyenin kendi şablonlarına kopyalar ve kimliğini döner.
+  // Aynı hazır şablon daha önce eklendiyse yenisi oluşturulmaz, mevcut olanın kimliği döner.
+  const addStarter = (starter: StarterTemplate) => run('Hazır şablon ekleme', async () => {
+    if (!dietitianId) throw new Error('Oturum gerekli');
+    const name = starterTemplateName(starter);
+    const { data: existing, error } = await supabase.from('plan_templates').select('id').eq('dietitian_id', dietitianId).eq('name', name).limit(1);
+    if (error) throw error;
+    if (existing && existing.length > 0) return existing[0].id as string;
+    const { rows, mealLabels } = expandStarter(starter);
+    const id = await insertTemplate(name, STARTER_DAY_COUNT, rows, mealLabels);
+    toast({ title: 'Şablonlarınıza eklendi', description: `"${name}" — ${STARTER_DAY_COUNT} günlük plan. Danışana uyguladıktan sonra dilediğiniz gibi düzenleyebilirsiniz.` });
+    await refetch();
+    return id;
   });
 
   const fetchTemplate = async (templateId: string) => {
@@ -182,5 +205,5 @@ export const usePlanTemplates = (dietitianId: string | undefined) => {
     return true;
   });
 
-  return { templates, available, loading, working, saveFromClient, targetDatesFor, apply, rename, remove, refetch };
+  return { templates, available, loading, working, saveFromClient, addStarter, targetDatesFor, apply, rename, remove, refetch };
 };

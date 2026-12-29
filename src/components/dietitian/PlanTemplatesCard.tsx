@@ -1,15 +1,17 @@
 import { useState } from 'react';
-import { Check, LayoutTemplate, Pencil, Trash2, X } from 'lucide-react';
+import { Check, LayoutTemplate, Pencil, Sparkles, Trash2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { usePlanTemplates } from '@/hooks/usePlanTemplates';
 import { formatDateShort } from '@/lib/dates';
 import { MAX_TEMPLATE_NAME } from '@/lib/planTemplates';
+import { StarterTemplatesDialog } from '@/components/dietitian/StarterTemplatesDialog';
 
 // Diyetisyen paneli: şablonları listeleme, yeniden adlandırma ve silme
 export const PlanTemplatesCard = ({ dietitianId }: { dietitianId: string }) => {
-  const { templates, available, loading, working, rename, remove } = usePlanTemplates(dietitianId);
+  const { templates, available, loading, working, rename, remove, addStarter } = usePlanTemplates(dietitianId);
+  const [startersOpen, setStartersOpen] = useState(false);
   const [editing, setEditing] = useState<{ id: string; value: string } | null>(null);
   if (!available || loading) return null;
 
@@ -27,12 +29,22 @@ export const PlanTemplatesCard = ({ dietitianId }: { dietitianId: string }) => {
           <LayoutTemplate className="h-4 w-4 text-primary" />
           Şablonlarım {templates.length > 0 && <span className="text-muted-foreground font-normal">({templates.length})</span>}
         </CardTitle>
-        <CardDescription>Bir danışan için hazırladığınız planı saklayın, başka danışanlara tek adımda uygulayın.</CardDescription>
+        <CardDescription>Bir danışan için hazırladığınız planı saklayın ya da hazır şablonlardan ekleyin; danışanlara tek adımda uygulayın.</CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className="space-y-3">
+        <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setStartersOpen(true)}>
+          <Sparkles className="h-4 w-4" /> Hazır şablonlar
+        </Button>
+        <StarterTemplatesDialog
+          open={startersOpen}
+          onOpenChange={setStartersOpen}
+          ownedNames={new Set(templates.map((t) => t.name))}
+          working={working}
+          onAdd={addStarter}
+        />
         {templates.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            Henüz şablon yok. Bir danışanın Plan sekmesinde "Şablon olarak kaydet" ile oluşturabilirsiniz.
+            Henüz şablon yok. Hazır şablonlardan ekleyebilir ya da bir danışanın Plan sekmesinde "Şablon olarak kaydet" ile oluşturabilirsiniz.
           </p>
         ) : (
           <ul className="divide-y divide-border">
