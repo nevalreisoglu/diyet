@@ -527,28 +527,58 @@ export type Database = {
       }
       plan_templates: {
         Row: {
+          client_note: string
           created_at: string
           day_count: number
           dietitian_id: string
+          food_rules: Json
           id: string
           meal_labels: Json
           name: string
         }
         Insert: {
+          client_note?: string
           created_at?: string
           day_count?: number
           dietitian_id: string
+          food_rules?: Json
           id?: string
           meal_labels?: Json
           name: string
         }
         Update: {
+          client_note?: string
           created_at?: string
           day_count?: number
           dietitian_id?: string
+          food_rules?: Json
           id?: string
           meal_labels?: Json
           name?: string
+        }
+        Relationships: []
+      }
+      client_guides: {
+        Row: {
+          client_id: string
+          dietitian_id: string
+          food_rules: Json
+          note: string
+          updated_at: string
+        }
+        Insert: {
+          client_id: string
+          dietitian_id: string
+          food_rules?: Json
+          note?: string
+          updated_at?: string
+        }
+        Update: {
+          client_id?: string
+          dietitian_id?: string
+          food_rules?: Json
+          note?: string
+          updated_at?: string
         }
         Relationships: []
       }

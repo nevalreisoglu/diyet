@@ -7,6 +7,8 @@ import { Label } from '@/components/ui/label';
 import { countDaysWithPlan, usePlanTemplates } from '@/hooks/usePlanTemplates';
 import { formatDateLong } from '@/lib/dates';
 import { MAX_TEMPLATE_NAME, overwriteWarning, TEMPLATE_DAY_COUNTS } from '@/lib/planTemplates';
+import { STARTER_TEMPLATES } from '@/content/starterTemplates';
+import { STARTER_DAY_COUNT, starterTemplateName } from '@/lib/starterTemplates';
 
 interface Props {
   dietitianId: string;
@@ -19,7 +21,7 @@ interface Props {
 
 // "Şablon olarak kaydet" ve "Şablon uygula": bir danışanın planını başka danışanlarda yeniden kullanmak için
 export const PlanTemplateActions = ({ dietitianId, clientId, date, disabled, onApplied }: Props) => {
-  const { templates, available, working, saveFromClient, targetDatesFor, apply } = usePlanTemplates(dietitianId);
+  const { templates, available, working, saveFromClient, addStarter, targetDatesFor, apply } = usePlanTemplates(dietitianId);
   const [saveOpen, setSaveOpen] = useState(false);
   const [applyOpen, setApplyOpen] = useState(false);
   const [name, setName] = useState('');
@@ -35,9 +37,23 @@ export const PlanTemplateActions = ({ dietitianId, clientId, date, disabled, onA
     }
   };
 
+  // Henüz diyetisyenin şablonlarına eklenmemiş hazır şablonlar da doğrudan uygulanabilir
+  const ownedNames = new Set(templates.map((t) => t.name));
+  const starters = STARTER_TEMPLATES.filter((s) => !ownedNames.has(starterTemplateName(s)));
+  const starterId = (key: string) => `starter:${key}`;
+
   const applySelected = async () => {
     if (!selected) return;
-    const targets = await targetDatesFor(selected, date);
+    let templateId = selected;
+    const starter = starters.find((s) => starterId(s.key) === selected);
+    if (starter) {
+      // Hazır şablon önce diyetisyenin şablonlarına kopyalanır, sonra o kopya uygulanır
+      const added = await addStarter(starter);
+      if (!added) return;
+      templateId = added;
+      setSelected(added);
+    }
+    const targets = await targetDatesFor(templateId, date);
     if (!targets) return;
     let overwrites: number;
     try {
@@ -48,7 +64,7 @@ export const PlanTemplateActions = ({ dietitianId, clientId, date, disabled, onA
     }
     const warning = overwriteWarning(targets.length, overwrites);
     if (warning && !window.confirm(warning)) return;
-    if (await apply(selected, clientId, date)) {
+    if (await apply(templateId, clientId, date)) {
       setApplyOpen(false);
       setSelected(null);
       onApplied();
@@ -107,26 +123,51 @@ export const PlanTemplateActions = ({ dietitianId, clientId, date, disabled, onA
               Şablon <span className="capitalize">{formatDateLong(date)}</span> gününden başlayarak yazılır. Dolu günlerin üzerine yazmadan önce onayınız istenir.
             </DialogDescription>
           </DialogHeader>
-          {templates.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Henüz şablonunuz yok. Bir danışanın planını "Şablon olarak kaydet" ile saklayabilirsiniz.</p>
-          ) : (
-            <ul className="max-h-72 overflow-y-auto space-y-1.5" role="listbox" aria-label="Şablonlar">
-              {templates.map((t) => (
-                <li key={t.id}>
-                  <button
-                    type="button"
-                    role="option"
-                    aria-selected={selected === t.id}
-                    onClick={() => setSelected(t.id)}
-                    className={`w-full flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-left text-sm ${selected === t.id ? 'border-primary bg-primary/10' : 'border-border hover:bg-secondary/50'}`}
-                  >
-                    <span className="font-medium text-foreground truncate">{t.name}</span>
-                    <span className="text-xs text-muted-foreground shrink-0">{t.day_count} gün</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
+          <div className="max-h-80 overflow-y-auto space-y-3">
+            {templates.length > 0 && (
+              <ul className="space-y-1.5" role="listbox" aria-label="Şablonlarım">
+                {templates.map((t) => (
+                  <li key={t.id}>
+                    <button
+                      type="button"
+                      role="option"
+                      aria-selected={selected === t.id}
+                      onClick={() => setSelected(t.id)}
+                      className={`w-full flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-left text-sm ${selected === t.id ? 'border-primary bg-primary/10' : 'border-border hover:bg-secondary/50'}`}
+                    >
+                      <span className="font-medium text-foreground truncate">{t.name}</span>
+                      <span className="text-xs text-muted-foreground shrink-0">{t.day_count} gün</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {starters.length > 0 && (
+              <div className="space-y-1.5">
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground" id="starter-templates">Hazır şablonlar</p>
+                <ul className="space-y-1.5" role="listbox" aria-labelledby="starter-templates">
+                  {starters.map((s) => (
+                    <li key={s.key}>
+                      <button
+                        type="button"
+                        role="option"
+                        aria-selected={selected === starterId(s.key)}
+                        onClick={() => setSelected(starterId(s.key))}
+                        className={`w-full flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-left text-sm ${selected === starterId(s.key) ? 'border-primary bg-primary/10' : 'border-border hover:bg-secondary/50'}`}
+                      >
+                        <span className="min-w-0">
+                          <span className="block font-medium text-foreground truncate">{s.name}</span>
+                          <span className="block text-xs text-muted-foreground truncate">{s.category}</span>
+                        </span>
+                        <span className="text-xs text-muted-foreground shrink-0">{STARTER_DAY_COUNT} gün</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <p className="text-xs text-muted-foreground">Hazır şablon uygulanırken şablonlarınıza da eklenir. Plan dolduktan sonra yiyecekleri değiştirebilir, yenilerini ekleyebilirsiniz.</p>
+              </div>
+            )}
+          </div>
           <DialogFooter>
             <Button onClick={applySelected} disabled={working || !selected} className="gap-2">
               {working && <Loader2 className="h-4 w-4 animate-spin" />}
